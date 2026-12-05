@@ -6,3 +6,4 @@ dist/
 
 # Harness-generated system skills (not part of this project)
 skills/
+__pycache__/

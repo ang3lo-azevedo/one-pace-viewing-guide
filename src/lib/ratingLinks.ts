@@ -3,7 +3,7 @@ import { SERIESGRAPH_SHOW, firstAnimeEpisode } from './format';
 import { config } from '../config';
 
 /** Section kinds whose star rating is not a SeriesGraph One Piece anime rating. */
-const NOT_SERIESGRAPH = new Set(['netflix', 'movie', 'upcoming', 'original-continuation']);
+const NOT_SERIESGRAPH = new Set(['netflix', 'remake', 'movie', 'upcoming', 'original-continuation']);
 const LIVE_ACTION_SG = 'https://seriesgraph.com/show/111110-one-piece';
 
 /** Where the star rating comes from: SeriesGraph for anime episodes and the Live Action, IMDb for films and specials. */

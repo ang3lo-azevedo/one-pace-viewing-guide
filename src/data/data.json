@@ -3840,6 +3840,43 @@
                   "released": "2023-08-31"
                 }
               ]
+            },
+            {
+              "id": "the-one-piece-remake",
+              "label": "THE ONE PIECE (Netflix anime remake)",
+              "kind": "upcoming",
+              "canonPath": false,
+              "isAlternative": false,
+              "defaultOpen": false,
+              "rating": null,
+              "notes": [],
+              "episodes": [
+                {
+                  "title": "THE ONE PIECE Season 1 (2027)",
+                  "fullTitle": "THE ONE PIECE Season 1 (2027)",
+                  "rating": null,
+                  "tierColor": null,
+                  "pace": null,
+                  "paceNumber": null,
+                  "anime": null,
+                  "chapters": "1–50",
+                  "meta": "Netflix • 7 episodes • Ch. 1–50 (approx.)",
+                  "description": "WIT Studio's new anime adaptation of the manga from the start, coming to Netflix on Feb 4, 2027 with all 7 episodes at once. Season 1 covers about the first 50 chapters, so it is an alternative to One Pace from Romance Dawn onward. Once it is out, this entry will be split by arc.",
+                  "links": {
+                    "onepace": null,
+                    "stremio": "https://web.stremio.com/#/detail/series/tt30476502",
+                    "netflix": null,
+                    "mega": null,
+                    "drive": null,
+                    "nyaa": null,
+                    "other": null
+                  },
+                  "canon": false,
+                  "id": "the-one-piece-remake:season-1",
+                  "notes": [],
+                  "released": "2027-02-04"
+                }
+              ]
             }
           ],
           "traktSeason": {

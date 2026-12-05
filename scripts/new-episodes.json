@@ -1,0 +1,13 @@
+{
+  "_comment": "Where scripts/sync_new_episodes.py puts new episodes of these shows: Trakt show, IMDb id, and the arc (node id in data.json) for each season. A season not listed here is only reported in the pull request.",
+  "liveAction": {
+    "show": "one-piece-2023",
+    "imdb": "tt11737520",
+    "seasons": { "3": "alabasta-arc" }
+  },
+  "remake": {
+    "show": "the-one-piece",
+    "imdb": "tt30476502",
+    "seasons": { "1": "romance-dawn-arc" }
+  }
+}

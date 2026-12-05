@@ -165,6 +165,10 @@ def main():
     try:
         anime = get("https://api.trakt.tv/shows/one-piece/seasons?extended=full,episodes", th)
         live = get(f"https://api.trakt.tv/shows/{LIVE_ACTION_SHOW}/seasons?extended=full,episodes", th)
+        try:
+            remake = get("https://api.trakt.tv/shows/the-one-piece/seasons?extended=full,episodes", th)
+        except Exception:
+            remake = []
         movies = {slug: get(f"https://api.trakt.tv/movies/{slug}?extended=full", th).get("runtime") for _, slug in MOVIES}
         log_show = get("https://api.trakt.tv/search/imdb/tt33992229?type=show", th)[0]["show"]["ids"]["slug"]
         log = get(f"https://api.trakt.tv/shows/{log_show}/seasons?extended=full,episodes", th)
@@ -184,6 +188,7 @@ def main():
             if e.get("number_abs") and e.get("runtime"):
                 anime_rt[e["number_abs"]] = e["runtime"]
     live_rt = {(s["number"], e["number"]): e.get("runtime") for s in live for e in s.get("episodes", [])}
+    remake_rt = {(s["number"], e["number"]): e.get("runtime") for s in remake for e in s.get("episodes", [])}
     log_rt = {e["number"]: e.get("runtime") for s in log if s["number"] > 0 for e in s.get("episodes", [])}
 
     counts = {}
@@ -207,10 +212,10 @@ def main():
             slug = f"{STREMIO_ARCS[code.group(1)]}-{int(code.group(2)):02d}"
         if slug and slug in op:
             rt, src = op[slug], "onepace"
-        elif g["kind"] == "netflix":
+        elif g["kind"] in ("netflix", "remake"):
             m = re.match(r"S(\d+)E(\d+)", title)
             if m:
-                rt, src = live_rt.get((int(m.group(1)), int(m.group(2)))), "trakt"
+                rt, src = (live_rt if g["kind"] == "netflix" else remake_rt).get((int(m.group(1)), int(m.group(2)))), "trakt"
         elif g["kind"] in ("onigashima", "onigashima-plus") and e.get("pace"):
             m = re.match(r"(Onigashima Paced|End of Wano)\s+([\d.]+)", e["pace"])
             if m:

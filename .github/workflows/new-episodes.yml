@@ -1,0 +1,92 @@
+name: New episodes
+
+# Once a day: add newly released episodes (One Pace, the original anime, the Live Action
+# and THE ONE PIECE remake) to src/data/data.json and open a pull request with them.
+# See scripts/sync_new_episodes.py; where new Live Action and remake seasons go is set in
+# scripts/new-episodes.json. Merging the pull request deploys the site.
+#
+# Needs: Settings > Actions > General > "Allow GitHub Actions to create and approve pull
+# requests". Without it the changes are still pushed to the auto/new-episodes branch.
+
+on:
+  schedule:
+    - cron: '41 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: new-episodes
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    env:
+      BRANCH: auto/new-episodes
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - name: Look for new episodes
+        run: |
+          export NEW_EPISODES_REPORT="$RUNNER_TEMP/new-episodes.md"
+          echo "NEW_EPISODES_REPORT=$NEW_EPISODES_REPORT" >> "$GITHUB_ENV"
+          python3 -I scripts/sync_new_episodes.py
+          python3 -I scripts/sync_wano.py | tee "$RUNNER_TEMP/wano.txt"
+          if grep -q "added" "$RUNNER_TEMP/wano.txt"; then
+            sed -i '/^- Nothing new\.$/d' "$NEW_EPISODES_REPORT"
+            sed 's/^/- /' "$RUNNER_TEMP/wano.txt" >> "$NEW_EPISODES_REPORT"
+          fi
+          python3 -I scripts/check_ids.py --update
+
+      - name: Anything new?
+        id: diff
+        run: |
+          if git diff --quiet -- src; then echo "changed=false" >> "$GITHUB_OUTPUT"; else echo "changed=true" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Commit
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add src
+          { echo "New episodes"; echo; cat "$NEW_EPISODES_REPORT"; } > "$RUNNER_TEMP/message.txt"
+          git commit -q -F "$RUNNER_TEMP/message.txt"
+
+      # The build (with fresh ratings, runtimes and dates) must pass before anything is pushed.
+      - name: Check that the site builds
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          npm ci
+          npm run build
+          git checkout -- .
+
+      - name: Open or update the pull request
+        if: steps.diff.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git push -f origin "$BRANCH"
+          {
+            echo "New episodes found by the daily check (scripts/sync_new_episodes.py)."
+            echo
+            cat "$NEW_EPISODES_REPORT"
+            echo
+            echo "Check the titles (shortened to avoid spoilers) and where new Live Action or remake episodes were placed before merging."
+          } > "$RUNNER_TEMP/body.md"
+          if gh pr view "$BRANCH" --json state -q .state 2>/dev/null | grep -q OPEN; then
+            gh pr edit "$BRANCH" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr create --head "$BRANCH" --base main --title "New episodes" --body-file "$RUNNER_TEMP/body.md" \
+              || echo "::warning::Could not open a pull request (allow it in Settings > Actions > General). The changes are on the $BRANCH branch."
+          fi

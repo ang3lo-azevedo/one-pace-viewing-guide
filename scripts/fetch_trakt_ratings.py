@@ -34,10 +34,11 @@ CONFIG = os.path.join(ROOT, "src", "config.ts")
 PACE_SHOW = "one-pace"
 ANIME_SHOW = "one-piece"
 LIVE_SHOW = "one-piece-2023"  # Netflix Live Action
+REMAKE_SHOW = "the-one-piece"  # THE ONE PIECE, the WIT Studio remake on Netflix
 # Fewer votes than this on Trakt and the rating comes from the anime episodes instead.
 MIN_VOTES = 10
 # Kinds that are not anime episodes (or have their own Trakt entry).
-NO_ANIME_SYNC = {"netflix", "movie", "upcoming", "original-continuation"}
+NO_ANIME_SYNC = {"netflix", "remake", "movie", "upcoming", "original-continuation"}
 
 # Hand-checked fixes, keyed by the One Pace link slug: (Trakt season, episode) or None to
 # leave an episode unmapped. Trakt's season layout differs from One Pace here, so neither
@@ -131,6 +132,10 @@ def main():
         pace = fetch(cid, PACE_SHOW)
         anime = fetch(cid, ANIME_SHOW)
         live = fetch(cid, LIVE_SHOW)
+        try:
+            remake = fetch(cid, REMAKE_SHOW)
+        except Exception:
+            remake = []
     except Exception as exc:
         print(f"Trakt mapping skipped (fetch failed): {exc}", file=sys.stderr)
         sys.exit(0)
@@ -238,18 +243,22 @@ def main():
             e["traktVotes"] = int(te["votes"])
             rated += 1
 
-    # ---- Netflix Live Action -------------------------------------------------
-    live_eps = {(se["number"], e["number"]): e for se in live if se["number"] > 0 for e in se.get("episodes", [])}
+    # ---- Netflix Live Action and THE ONE PIECE (by "S1E2" in the title) -----
+    by_show = {
+        "netflix": (LIVE_SHOW, {(se["number"], e["number"]): e for se in live if se["number"] > 0 for e in se.get("episodes", [])}),
+        "remake": (REMAKE_SHOW, {(se["number"], e["number"]): e for se in remake if se["number"] > 0 for e in se.get("episodes", [])}),
+    }
     live_mapped = 0
     for e, g in entries:
-        if g["kind"] != "netflix":
+        if g["kind"] not in by_show:
             continue
+        show, eps = by_show[g["kind"]]
         m = re.search(r"S(\d+)E(\d+)", e.get("title") or "")
-        te = live_eps.get((int(m.group(1)), int(m.group(2)))) if m else None
+        te = eps.get((int(m.group(1)), int(m.group(2)))) if m else None
         if not te:
             continue
         e["traktEpisode"] = {"season": te["season"] if "season" in te else int(m.group(1)), "number": te["number"],
-                             "trakt": te["ids"]["trakt"], "show": LIVE_SHOW}
+                             "trakt": te["ids"]["trakt"], "show": show}
         if te.get("rating") and te.get("votes"):
             e["traktRating"] = round(float(te["rating"]), 1)
             e["traktVotes"] = int(te["votes"])
@@ -379,7 +388,7 @@ def main():
     missing = [e["title"] for e, _ in releases if e["id"] not in match]
     print(f"Trakt: {len(match)}/{len(releases)} One Pace releases mapped, {rated} with ratings, "
           f"{cuts} community cuts mapped to the original anime, {films} movies/specials, "
-          f"{live_mapped} Live Action episodes, {from_anime} rated from the anime episodes they cover, {arcs_rated} arcs")
+          f"{live_mapped} Live Action and remake episodes, {from_anime} rated from the anime episodes they cover, {arcs_rated} arcs")
     if missing:
         print("  unmapped:", "; ".join(t[:30] for t in missing))
 

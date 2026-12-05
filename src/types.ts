@@ -76,6 +76,7 @@ export type GroupKind =
   | 'onigashima-plus'
   | 'kuma-shaved'
   | 'netflix'
+  | 'remake'
   | 'funpace'
   | 'original'
   | 'original-continuation'

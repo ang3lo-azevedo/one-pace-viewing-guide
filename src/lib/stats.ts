@@ -27,6 +27,7 @@ const KIND_MINUTES: Record<string, number> = {
   theatre: 20,
   movie: 110,
   netflix: 60,
+  remake: 43,
   'original-continuation': 0,
   upcoming: 0,
   other: 24,

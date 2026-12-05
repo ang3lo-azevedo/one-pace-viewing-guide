@@ -107,7 +107,9 @@ export function episodeInfo(ep: {
 /** When this came out: the release itself, the original anime broadcast, the manga chapters. */
 function dateParts(ep: { anime: string | null; chapters: string | null; released?: string; firstReleased?: string }): InfoPart[] {
   const parts: InfoPart[] = [];
-  if (ep.released)
+  const upcoming = !!ep.released && ep.released > new Date().toISOString().slice(0, 10);
+  if (ep.released && upcoming) parts.push({ label: 'Coming', value: fmtDay(ep.released), title: 'Announced release date' });
+  else if (ep.released)
     parts.push({
       label: 'Released',
       value: fmtDay(ep.released),

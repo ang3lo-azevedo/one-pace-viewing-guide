@@ -14768,7 +14768,7 @@
                 ],
                 "text": "Extended Straw Hat separation cover stories (Eps 453–456)"
               },
-              "version": "adventures:original"
+              "version": "adventures:original|both"
             },
             {
               "id": "one-pace-alternative",
@@ -14832,7 +14832,7 @@
                 ],
                 "text": "Pace: Ep. 215 • Anime: Eps 453–456 • Ch: 543–560"
               },
-              "version": "adventures:onepace"
+              "version": "adventures:onepace|both"
             }
           ],
           "traktSeason": {

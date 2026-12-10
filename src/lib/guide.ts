@@ -22,9 +22,10 @@ export const versionChoice: Versions = (() => {
     return readVersions({});
   }
 })();
+// A section can belong to several picks: "adventures:onepace|both".
 const isAltVersion = (version: string) => {
-  const [set, value] = version.split(':');
-  return versionChoice[set] !== value;
+  const [set, values] = version.split(':');
+  return !values.split('|').includes(versionChoice[set]);
 };
 const altLabel = (label: string, alt: boolean) => {
   const base = label.replace(/\s*\(Alternative\)\s*$/i, '');
@@ -62,6 +63,18 @@ for (const saga of guide.sagas)
     const late = (g: Group) => (g.version && g.isAlternative && !g.afterEpisode ? 1 : 0);
     node.groups = node.groups.map((g, i) => ({ g, i })).sort((x, y) => late(x.g) - late(y.g) || x.i - y.i).map((x) => x.g);
   }
+
+// The Adventures of the Straw Hats, both versions: the One Pace cut comes second, as a check
+// of what the manga has.
+if (versionChoice.adventures === 'both')
+  for (const saga of guide.sagas)
+    for (const node of saga.nodes)
+      for (const group of node.groups)
+        if (group.version?.startsWith('adventures:onepace'))
+          group.notes = [
+            ...group.notes,
+            'Watch this after the original episodes: what One Pace keeps is what the manga\'s cover stories show, the rest was added by the anime.',
+          ];
 
 // Monsters after Thriller Bark: no longer inside episode 13, so no pause, nothing skipped,
 // and the "pause here" / "skip the last minute" notes go.

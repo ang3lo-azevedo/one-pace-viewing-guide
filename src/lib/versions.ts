@@ -38,6 +38,7 @@ export const VERSION_SETS: VersionSet[] = [
     options: [
       { value: 'original', label: 'Original anime', title: 'Episodes 453-456 in full' },
       { value: 'onepace', label: 'One Pace', title: 'One Pace\'s single-episode cut' },
+      { value: 'both', label: 'Both', title: 'The original episodes, then One Pace\'s cut, to see which parts come from the manga' },
     ],
   },
   {

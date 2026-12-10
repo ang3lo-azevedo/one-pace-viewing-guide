@@ -62,7 +62,7 @@ export default function VersionPicker(props: { node: { uid: string } }) {
             value={prefs.versions[key]}
             onPick={(v) => setVersion(key, v)}
             options={set.options}
-            hint={set.placement ? 'Also in Preferences.' : 'Also in Preferences. The other version stays as an alternative.'}
+            hint={set.placement || prefs.versions[key] === 'both' ? 'Also in Preferences.' : 'Also in Preferences. The other version stays as an alternative.'}
           />
         );
       }}

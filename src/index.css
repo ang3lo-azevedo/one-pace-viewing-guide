@@ -32,9 +32,9 @@
   --color-strawhat-500: #ff0408;
   --color-strawhat-600: #d10306;
 
-  --font-sans: 'Nunito', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
+  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
     Helvetica, Arial, sans-serif;
-  --font-display: 'Lilita One', var(--font-sans);
+  --font-display: 'Bricolage Grotesque', var(--font-sans);
 }
 
 /* ---- base ---- */
@@ -63,13 +63,6 @@ h1,
 h2,
 h3 {
   font-family: var(--font-display);
-}
-/* Lilita One has a single weight: never fake a bolder one. */
-h1,
-h2,
-h3,
-.font-display {
-  font-synthesis-weight: none;
 }
 
 /* Thin custom scrollbar */

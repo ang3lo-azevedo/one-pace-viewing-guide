@@ -6,6 +6,7 @@ import { VERSION_SETS } from '../lib/versions';
 import { LINK_LABEL } from '../lib/links';
 import { EXTRA_LABELS, type ExtraCategory } from '../lib/guide';
 import { CustomPace, PACES } from './VoyageHero';
+import { GOALS } from './GoalLine';
 
 /** Content kinds you can leave out (alternatives have their own choice under Versions). */
 const CONTENT = (Object.keys(EXTRA_LABELS) as ExtraCategory[]).filter((c) => c !== 'alternatives');
@@ -288,6 +289,55 @@ export default function Preferences() {
               </div>
               <div class="text-[11px] leading-snug text-sea-500 dark:text-sea-400">For the finish dates. Auto uses your recent watching (or Trakt history).</div>
             </div>
+            <Choice<string>
+              label="Goal: finish before"
+              value={prefs.goalDate == null ? 'off' : GOALS.some((g) => g.date === prefs.goalDate && !prefs.goalName) ? prefs.goalDate : 'custom'}
+              onPick={(v) => {
+                if (v === 'off') setPrefs({ goalDate: null, goalName: null });
+                else if (v === 'custom') setPrefs({ goalDate: prefs.goalDate ?? new Date(Date.now() + 90 * 86_400_000).toISOString().slice(0, 10), goalName: prefs.goalName ?? 'my goal' });
+                else setPrefs({ goalDate: v, goalName: null });
+              }}
+              options={[
+                { value: 'off', label: 'No goal' },
+                ...GOALS.map((g) => ({ value: g.date, label: g.short, title: g.estimated })),
+                { value: 'custom', label: 'My own date' },
+              ]}
+              hint="Shows a countdown under Time left, the pace it needs, and whether yours gets you there in time."
+            />
+            <Show when={prefs.goalDate}>
+              <div class="flex flex-wrap items-center gap-2 text-xs">
+                <input
+                  type="date"
+                  class="rounded-md border border-sea-300 bg-transparent px-2 py-1 dark:border-sea-600"
+                  value={prefs.goalDate!}
+                  onChange={(e) => {
+                    const v = e.currentTarget.value;
+                    if (!v) return;
+                    // Moving a preset's date (once it is announced) keeps its name.
+                    const preset = GOALS.find((g) => g.date === prefs.goalDate);
+                    setPrefs({ goalDate: v, goalName: prefs.goalName ?? (preset && v !== preset.date ? preset.short : null) });
+                  }}
+                  aria-label="Goal date"
+                />
+                <input
+                  type="text"
+                  class="w-40 rounded-md border border-sea-300 bg-transparent px-2 py-1 dark:border-sea-600"
+                  placeholder={GOALS.find((g) => g.date === prefs.goalDate)?.short ?? 'Name (optional)'}
+                  value={prefs.goalName ?? ''}
+                  onChange={(e) => setPrefs('goalName', e.currentTarget.value.trim() || null)}
+                  aria-label="Goal name"
+                />
+              </div>
+              <Choice<Prefs['goalScope']>
+                label="Goal covers"
+                value={prefs.goalScope}
+                onPick={(v) => setPrefs('goalScope', v)}
+                options={[
+                  { value: 'canon', label: 'Canon route', title: 'The essentials: the main One Pace route, no films, filler or other extras' },
+                  { value: 'all', label: 'Everything', title: 'Everything in your list, extras included' },
+                ]}
+              />
+            </Show>
             <Choice<Prefs['paceWindowDays']>
               label="Auto pace averages over"
               value={prefs.paceWindowDays}

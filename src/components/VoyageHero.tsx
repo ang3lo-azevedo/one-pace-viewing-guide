@@ -19,6 +19,7 @@ import { isConnected, rateEpisode, trakt } from '../store/trakt';
 import { RATING_WORDS } from './EpisodeRow';
 import { prefs, setPrefs } from '../store/prefs';
 import { EXTRA_LABELS } from '../lib/guide';
+import GoalLine from './GoalLine';
 
 function Panel(props: { title: string; accent: string; children: any }) {
   // `accent` is a Tailwind class list (with a dark: variant) so both themes stay readable.
@@ -215,6 +216,7 @@ function FinishLine() {
           watch them and Auto will use your real pace{' '}(connecting Trakt fills it in from your history).
         </div>
       </Show>
+      <GoalLine />
     </div>
   );
 }

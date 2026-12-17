@@ -27,6 +27,12 @@ export interface Prefs {
   hiddenExtras: ExtraCategory[];
   /** Minutes watched per day for finish dates, or null to use your recent history. */
   paceMinutes: number | null;
+  /** A date to finish by (YYYY-MM-DD), or null for no goal. */
+  goalDate: string | null;
+  /** Your name for the goal (null: the preset's, see GoalLine.tsx). */
+  goalName: string | null;
+  /** What the goal covers: the canon route, or everything in your list. */
+  goalScope: 'canon' | 'all';
   /** Days the Auto pace averages over. */
   paceWindowDays: 7 | 14 | 28;
   /** Hide everything that is not story canon (films, filler, most specials). */
@@ -69,6 +75,9 @@ const DEFAULTS: Prefs = {
   hiddenExtras: [],
   paceMinutes: null,
   paceWindowDays: 7,
+  goalDate: null,
+  goalName: null,
+  goalScope: 'canon',
   hideNonCanon: false,
   liveActionPlacement: 'arc',
   splitFinalSaga: false,

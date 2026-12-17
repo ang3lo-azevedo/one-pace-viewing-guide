@@ -44,6 +44,7 @@ export default function GoalLine() {
   const pace = () => s().pacePerDay;
   const finish = () => (pace() > 0 ? now() + (left() / pace()) * DAY : null);
   const onTrack = () => pace() >= need();
+  const paceFrom = () => (prefs.paceMinutes == null ? `Auto, last ${prefs.paceWindowDays} days` : 'your pick');
   const margin = () => Math.abs(Math.round((deadline() - finish()!) / DAY));
 
   return (
@@ -82,13 +83,13 @@ export default function GoalLine() {
                 when={onTrack()}
                 fallback={
                   <span class="font-semibold text-strawhat-600 dark:text-strawhat-500">
-                    Behind: at {fmtHours(pace())} a day you finish {fmtDate(finish()!)}, {margin()} days late. Watch{' '}
+                    Behind: at {fmtHours(pace())} a day ({paceFrom()}) you finish {fmtDate(finish()!)}, {margin()} days late. Watch{' '}
                     {fmtHours(need() - pace())} more a day to make it.
                   </span>
                 }
               >
                 <span class="font-semibold text-emerald-600 dark:text-emerald-400">
-                  On track: done {fmtDate(finish()!)}, {margin()} days early.
+                  On track: at {fmtHours(pace())} a day ({paceFrom()}) you finish {fmtDate(finish()!)}, {margin()} days early.
                 </span>
               </Show>
             </Show>

@@ -43,6 +43,8 @@ export interface Episode {
   firstReleased?: string;
   /** Minutes you skip at this placement (e.g. the spoilery last minute of Monsters); taken off the runtime. */
   skipMinutes?: number;
+  /** This episode in other Stremio addons ("pp_onepacee/EH_1"), see scripts/fetch_stremio_ids.py. */
+  stremioAddons?: { e6ip?: string };
   /** Part of an anime episode to watch ("05:40–07:44"): an anime-only scene. */
   clip?: string;
   /** IMDb vote count behind the star of a film or special (fetch_imdb_ratings.py). */

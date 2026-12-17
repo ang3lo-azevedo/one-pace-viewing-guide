@@ -2,7 +2,7 @@ import { focusAfterSync } from '../lib/focus';
 import { createStore } from 'solid-js/store';
 import { config, traktConfigured } from '../config';
 import { flatById, guide } from '../lib/guide';
-import { measurePace, PACE_WINDOW_DAYS, type Pace, type Play } from '../lib/pace';
+import { PACE_WINDOW_DAYS, type Play } from '../lib/pace';
 import type { Episode } from '../types';
 import { applyWatchTimes, onWatchedChange, progress } from './progress';
 import { resetPrefsSync, syncPrefs } from './prefsSync';
@@ -27,14 +27,14 @@ interface TraktState {
   mapped: Record<string, true>;
   /** Your own Trakt ratings (1-10), by our episode id. */
   myRatings: Record<string, number>;
-  /** Watching pace measured from your Trakt history (last 28 days). */
-  pace: Pace | null;
+  /** Your One Piece plays on Trakt in the last 28 days, for the pace (see stats.ts). */
+  pacePlays: Play[] | null;
 }
 
 function load(): TraktState {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return { status: 'idle', lastMessage: null, mapped: {}, myRatings: {}, pace: null, ...JSON.parse(raw) };
+    if (raw) return { status: 'idle', lastMessage: null, mapped: {}, myRatings: {}, pacePlays: null, ...JSON.parse(raw) };
   } catch {
     /* ignore */
   }
@@ -50,7 +50,7 @@ function load(): TraktState {
     lastSyncedAt: null,
     mapped: {},
     myRatings: {},
-    pace: null,
+    pacePlays: null,
   };
 }
 
@@ -58,9 +58,9 @@ const [trakt, setTrakt] = createStore<TraktState>(load());
 export { trakt };
 
 function persist() {
-  const { accessToken, refreshToken, expiresAt, username, name, avatar, lastSyncedAt, pace } = trakt;
+  const { accessToken, refreshToken, expiresAt, username, name, avatar, lastSyncedAt, pacePlays } = trakt;
   try {
-    localStorage.setItem(KEY, JSON.stringify({ accessToken, refreshToken, expiresAt, username, name, avatar, lastSyncedAt, pace }));
+    localStorage.setItem(KEY, JSON.stringify({ accessToken, refreshToken, expiresAt, username, name, avatar, lastSyncedAt, pacePlays }));
   } catch {
     /* ignore */
   }
@@ -108,7 +108,7 @@ export async function connect() {
 
 export function disconnect() {
   resetPrefsSync();
-  setTrakt({ accessToken: null, refreshToken: null, expiresAt: null, username: null, name: null, avatar: null, lastMessage: 'Disconnected.', myRatings: {}, lastSyncedAt: null, pace: null });
+  setTrakt({ accessToken: null, refreshToken: null, expiresAt: null, username: null, name: null, avatar: null, lastMessage: 'Disconnected.', myRatings: {}, lastSyncedAt: null, pacePlays: null });
   persist();
 }
 
@@ -411,6 +411,7 @@ async function flush(keepalive = false) {
     setTrakt('lastSyncedAt', Date.now());
     persist();
     if (a || r) setTrakt('lastMessage', `Synced to Trakt: ${a} added, ${r} removed.`);
+    if (a || r) void loadTraktPace(); // your pace includes what you just marked
   } catch (e) {
     // Put the changes back (newer local changes win) and retry in 30 s.
     for (const [id, w] of batch) if (!pending.has(id)) pending.set(id, w);
@@ -434,7 +435,7 @@ const PACE_SHOWS = new Set(['one-pace', 'one-piece', 'one-piece-2023', 'one-piec
 /**
  * Measure your watching pace from Trakt: every One Piece play (One Pace, original anime,
  * Live Action, One Piece Log, films) in the last 28 days, using this guide's real lengths
- * where known. Bulk-added history is filtered out by measurePace.
+ * where known. Bulk-added history is filtered out when the pace is measured (stats.ts).
  */
 export async function loadTraktPace(): Promise<void> {
   if (!isConnected()) return;
@@ -460,7 +461,7 @@ export async function loadTraktPace(): Promise<void> {
       const pages = Number(r.headers.get('X-Pagination-Page-Count') ?? '1');
       if (page >= pages) break;
     }
-    setTrakt('pace', measurePace(plays));
+    setTrakt('pacePlays', plays);
     persist();
   } catch {
     /* keep the previous pace */

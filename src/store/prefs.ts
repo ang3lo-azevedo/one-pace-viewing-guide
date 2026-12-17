@@ -5,6 +5,7 @@ import { readVersions, type Versions } from '../lib/versions';
 
 const KEY = 'op-prefs-v1';
 
+export type StremioAddon = 'arl' | 'e6ip';
 export type StreamSource = 'onepace' | 'stremio' | 'netflix' | 'crunchyroll';
 export type Theme = 'dark' | 'light' | 'system';
 export type LiveActionPlacement = 'arc' | 'post-enies-lobby-arc' | 'thriller-bark-arc';
@@ -26,6 +27,8 @@ export interface Prefs {
   hiddenExtras: ExtraCategory[];
   /** Minutes watched per day for finish dates, or null to use your recent history. */
   paceMinutes: number | null;
+  /** Days the Auto pace averages over. */
+  paceWindowDays: 7 | 14 | 28;
   /** Hide everything that is not story canon (films, filler, most specials). */
   hideNonCanon: boolean;
   /** Where the Live Action episodes go: next to each arc, or all together after an arc. */
@@ -51,6 +54,8 @@ export interface Prefs {
   ratingsShown: 'both' | 'seriesgraph' | 'trakt';
   /** Long durations in days ("12d 1h") or hours ("289h"). */
   longTimes: 'days' | 'hours';
+  /** Which One Pace addon the Stremio links open (applied on load, see guide.ts). */
+  stremioAddon: StremioAddon;
 }
 
 const DEFAULTS: Prefs = {
@@ -63,6 +68,7 @@ const DEFAULTS: Prefs = {
   spoilerSafe: true,
   hiddenExtras: [],
   paceMinutes: null,
+  paceWindowDays: 7,
   hideNonCanon: false,
   liveActionPlacement: 'arc',
   splitFinalSaga: false,
@@ -76,6 +82,7 @@ const DEFAULTS: Prefs = {
   confirmBulk: true,
   ratingsShown: 'both',
   longTimes: 'days',
+  stremioAddon: 'arl',
 };
 
 function load(): Prefs {
@@ -131,6 +138,19 @@ export function toggleExtra(cat: ExtraCategory) {
 }
 
 /** Change a version (it reshapes the guide data, applied at load), then reload keeping your place. */
+/** Pick the One Pace addon for Stremio links; the page reloads to apply it (keeping your place). */
+export function setStremioAddon(value: StremioAddon) {
+  if (prefs.stremioAddon === value) return;
+  setPrefs('stremioAddon', value);
+  saveView();
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ ...prefs, stremioAddon: value }));
+  } catch {
+    /* ignore */
+  }
+  location.reload();
+}
+
 export function setVersion(key: string, value: string) {
   if (prefs.versions[key] === value) return;
   setPrefs('versions', key, value);

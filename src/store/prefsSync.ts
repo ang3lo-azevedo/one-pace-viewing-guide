@@ -79,7 +79,9 @@ let applying = false;
 
 /** Take the preferences from Trakt; a different version pick reloads the page (keeping your place). */
 function apply(remote: Synced, updatedAt: number) {
-  const versionsChanged = !!remote.versions && JSON.stringify(remote.versions) !== JSON.stringify(prefs.versions);
+  const versionsChanged =
+    (!!remote.versions && JSON.stringify(remote.versions) !== JSON.stringify(prefs.versions)) ||
+    (!!remote.stremioAddon && remote.stremioAddon !== prefs.stremioAddon);
   applying = true;
   setPrefs(remote);
   applying = false;

@@ -200,8 +200,10 @@ export const stats = createMemo(() => {
 
   // --- pace and finish estimates ---
   // Auto: your Trakt history when connected (covers other devices), else what you checked here.
-  const local = measurePace(localPlays, now);
-  const fromTrakt = trakt.pace && trakt.pace.perDay > 0 ? trakt.pace : null;
+  const win = prefs.paceWindowDays;
+  const local = measurePace(localPlays, now, win);
+  const traktPace = trakt.pacePlays ? measurePace(trakt.pacePlays, now, win) : null;
+  const fromTrakt = traktPace && traktPace.perDay > 0 ? traktPace : null;
   const auto = fromTrakt ?? local;
   const historyPace = auto.perDay;
   const paceDays = auto.days;

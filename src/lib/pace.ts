@@ -1,4 +1,5 @@
 const DAY = 86_400_000;
+/** The longest window you can pick (Preferences); Trakt history is loaded for this long. */
 export const PACE_WINDOW_DAYS = 28;
 
 export interface Play {
@@ -18,12 +19,12 @@ export interface Pace {
 }
 
 /**
- * Watching pace over the last 28 days. Many plays stamped with the same minute are a bulk
+ * Watching pace over the last `windowDays` days (7, 14 or 28, Preferences). Many plays stamped with the same minute are a bulk
  * mark (catching up, a Trakt import), not watching, so those are left out. The pace is
  * measured over at least 3 days, so one long day isn't taken as your daily pace.
  */
-export function measurePace(all: Play[], now = Date.now()): Pace {
-  const recent = all.filter((p) => p.t > 1 && now - p.t <= PACE_WINDOW_DAYS * DAY && p.min > 0);
+export function measurePace(all: Play[], now = Date.now(), windowDays = PACE_WINDOW_DAYS): Pace {
+  const recent = all.filter((p) => p.t > 1 && now - p.t <= windowDays * DAY && p.min > 0);
   const perMinute = new Map<number, number>();
   for (const p of recent) {
     const k = Math.floor(p.t / 60_000);

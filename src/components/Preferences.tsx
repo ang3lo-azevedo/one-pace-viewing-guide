@@ -1,5 +1,5 @@
 import { For, Show, createSignal, type JSX } from 'solid-js';
-import { prefs, setPrefs, setVersion, toggleExtra, type Prefs } from '../store/prefs';
+import { prefs, setPrefs, setStremioAddon, setVersion, toggleExtra, type Prefs } from '../store/prefs';
 import { prefsSyncState } from '../store/prefsSync';
 import { isConnected } from '../store/trakt';
 import { VERSION_SETS } from '../lib/versions';
@@ -100,6 +100,16 @@ export default function Preferences() {
                 { value: 'crunchyroll', label: 'Crunchyroll', title: 'For the original anime episodes' },
               ]}
               hint="The red watch button opens this when an entry has it, otherwise One Pace or Stremio. Films and specials also get a Where to stream link."
+            />
+            <Choice<Prefs['stremioAddon']>
+              label="Stremio addon"
+              value={prefs.stremioAddon}
+              onPick={setStremioAddon}
+              options={[
+                { value: 'arl', label: 'onepace.arl.sh', title: 'The One Pace addon at onepace.arl.sh' },
+                { value: 'e6ip', label: 'onepace.e6ip.com', title: 'The One Pace addon at onepace.e6ip.com (P2P / Debrid), which also has the newest releases' },
+              ]}
+              hint="Which One Pace addon the Stremio links open. Install the same one in Stremio. Changing it reloads the page."
             />
             <Choice<boolean>
               label="Spoiler-safe"
@@ -278,6 +288,17 @@ export default function Preferences() {
               </div>
               <div class="text-[11px] leading-snug text-sea-500 dark:text-sea-400">For the finish dates. Auto uses your recent watching (or Trakt history).</div>
             </div>
+            <Choice<Prefs['paceWindowDays']>
+              label="Auto pace averages over"
+              value={prefs.paceWindowDays}
+              onPick={(v) => setPrefs('paceWindowDays', v)}
+              options={[
+                { value: 7, label: '7 days', title: 'Follows changes in your watching quickly' },
+                { value: 14, label: '14 days' },
+                { value: 28, label: '28 days', title: 'Steadier, slow to change' },
+              ]}
+              hint="Days left out of watching count too, so a shorter window reacts faster to how much you watch now."
+            />
             <Choice<Prefs['openAt']>
               label="When the site opens"
               value={prefs.openAt}

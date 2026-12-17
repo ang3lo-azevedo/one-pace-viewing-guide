@@ -107,6 +107,27 @@ const justWatch = (title: string) => {
   const q = /one piece/i.test(name) ? name : `One Piece ${name}`;
   return `https://www.justwatch.com/${justWatchCountry}/search?q=${encodeURIComponent(q)}`;
 };
+// The One Pace addon the Stremio links open (Preferences): onepace.arl.sh as stored, or
+// onepace.e6ip.com through the ids scripts/fetch_stremio_ids.py found.
+const stremioAddon = (() => {
+  try {
+    return JSON.parse(localStorage.getItem('op-prefs-v1') ?? '{}').stremioAddon === 'e6ip' ? 'e6ip' : 'arl';
+  } catch {
+    return 'arl';
+  }
+})();
+const STREMIO = 'https://web.stremio.com/#/detail/series/';
+const e6Seasons = (guide.meta as { stremioSeasons?: { e6ip?: Record<string, number> } }).stremioSeasons?.e6ip ?? {};
+const toE6 = (url: string) =>
+  url.replace(/\/detail\/series\/onepace(?:\?season=(\d+))?$/, (_, s) => `/detail/series/pp_onepacee${s && e6Seasons[s] ? `?season=${e6Seasons[s]}` : ''}`);
+if (stremioAddon === 'e6ip')
+  for (const saga of guide.sagas)
+    for (const node of saga.nodes)
+      for (const group of node.groups) {
+        for (const l of group.info?.links ?? []) l.url = toE6(l.url);
+        for (const ep of group.episodes) if (ep.stremioAddons?.e6ip) ep.links.stremio = STREMIO + ep.stremioAddons.e6ip;
+      }
+
 for (const saga of guide.sagas)
   for (const node of saga.nodes)
     for (const group of node.groups)

@@ -197,7 +197,7 @@ function FinishLine() {
                   value == null
                     ? s().paceSource === 'trakt'
                       ? `Your One Piece watching on Trakt over the last ${Math.round(s().paceDays)} days (bulk-added history ignored)`
-                      : 'How much you watched in the last 28 days (episodes you checked one at a time)'
+                      : `How much you watched in the last ${prefs.paceWindowDays} days (episodes you checked one at a time)`
                     : `Assume ${label} of watching a day`
                 }
               >

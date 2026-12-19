@@ -143,16 +143,25 @@ export default function WorldMap() {
     const n = nodeById.get(id);
     return n ? stats().perNode[n.uid] : undefined;
   };
+  /** Story position of your next episode (past the end once everything is watched). */
+  const nowAt = createMemo(() => (currentArc() ? order.get(currentArc()!) ?? Infinity : Infinity));
+  /**
+   * Spoiler-safe: an arc counts once you have reached it, so a place with a later arc (Water 7
+   * and Post-Enies Lobby, Amazon Lily and Post-War) does not give that arc away early.
+   */
+  const reached = (id: string) =>
+    !prefs.spoilerSafe || (order.get(id) ?? Infinity) <= nowAt() || (arcProgress(id)?.watched ?? 0) > 0;
+  const arcsOf = (p: Place) => p.arcs.filter(reached);
   const stateOf = (p: Place): State => {
     if (currentArc() && p.arcs.includes(currentArc()!)) return 'here';
-    const progs = p.arcs.map(arcProgress).filter((x) => x && x.total);
+    const progs = arcsOf(p).map(arcProgress).filter((x) => x && x.total);
     if (progs.length && progs.every((x) => x!.watched === x!.total)) return 'done';
     if (progs.some((x) => x!.watched > 0)) return 'started';
     return 'ahead';
   };
   /** Island size from the time its arcs take. */
   const sizeOf = (p: Place) => {
-    const min = p.arcs.reduce((a, id) => a + (arcProgress(id)?.minTotal ?? 0), 0);
+    const min = arcsOf(p).reduce((a, id) => a + (arcProgress(id)?.minTotal ?? 0), 0);
     return Math.max(6, Math.min(20, 4 + Math.sqrt(min) / 2.2));
   };
 
@@ -161,7 +170,23 @@ export default function WorldMap() {
   const here = createMemo(() => PLACES.find((p) => stateOf(p) === 'here') ?? null);
   const sailed = createMemo(() => ROUTE.filter((p) => stateOf(p) !== 'ahead'));
   const shipAt = () => here() ?? sailed()[sailed().length - 1] ?? ROUTE[0];
-  const path = (pts: Place[]) => pts.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join(' ');
+  /** A smooth curve through the places (Catmull-Rom as cubic Béziers). */
+  const path = (pts: Place[]) => {
+    if (!pts.length) return '';
+    let d = `M${pts[0].x} ${pts[0].y}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[i - 1] ?? pts[i];
+      const p1 = pts[i];
+      const p2 = pts[i + 1];
+      const p3 = pts[i + 2] ?? p2;
+      const c1x = p1.x + (p2.x - p0.x) / 6;
+      const c1y = p1.y + (p2.y - p0.y) / 6;
+      const c2x = p2.x - (p3.x - p1.x) / 6;
+      const c2y = p2.y - (p3.y - p1.y) / 6;
+      d += ` C${c1x.toFixed(1)} ${c1y.toFixed(1)} ${c2x.toFixed(1)} ${c2y.toFixed(1)} ${p2.x} ${p2.y}`;
+    }
+    return d;
+  };
   const fogFrom = () => Math.max(250, ...sailed().map((p) => p.x)) + 45;
   const reachedNewWorld = () => !prefs.spoilerSafe || sailed().some((p) => p.x > 730);
 
@@ -240,7 +265,13 @@ export default function WorldMap() {
   // Escape closes the full-screen map; the page does not scroll behind it.
   createEffect(() => {
     if (!big()) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setBig(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setBig(false);
+      else if (e.key === '+' || e.key === '=') zoomAt(1.6, undefined, undefined, false);
+      else if (e.key === '-') zoomAt(1 / 1.6, undefined, undefined, false);
+      else if (e.key === '0') fitAll();
+      else if (e.key.toLowerCase() === 'h') centreOn(shipAt(), Math.max(view().k, 2.5));
+    };
     window.addEventListener('keydown', onKey);
     document.body.style.overflow = 'hidden';
     onCleanup(() => {
@@ -372,7 +403,7 @@ export default function WorldMap() {
         <span class="ml-auto hidden truncate text-[11px] text-sea-500 sm:inline dark:text-sea-400">
           {here() ? `You are at ${here()!.name}` : sailed().length ? 'Voyage complete' : 'Set sail from Foosha Village'}
           {' · '}
-          {sailed().length}/{ROUTE.length} places
+          {prefs.spoilerSafe ? `${sailed().length} ${sailed().length === 1 ? 'place' : 'places'} visited` : `${sailed().length}/${ROUTE.length} places`}
         </span>
       </button>
 
@@ -428,6 +459,16 @@ export default function WorldMap() {
               </For>
               <path d={`M${RED_LINES[0] - 24} 270 L${RED_LINES[0] + 24} 270`} stroke-width="5" stroke-linecap="round" class="stroke-[#b9dcee] dark:stroke-[#15303e]" />
               <path d={`M${RED_LINES[0] - 18} 200 Q${RED_LINES[0]} 262 ${RED_LINES[0]} 270`} fill="none" stroke-width="3.5" class="stroke-[#b9dcee] dark:stroke-[#15303e]" />
+
+              {/* Compass rose */}
+              <g transform="translate(58 352)" class="pointer-events-none" opacity="0.75">
+                <circle r="20" fill="none" stroke-width="1" class="stroke-[#5a8aa3]/60 dark:stroke-[#4d7488]" />
+                <circle r="13" fill="none" stroke-width="0.6" stroke-dasharray="2 2" class="stroke-[#5a8aa3]/50 dark:stroke-[#4d7488]" />
+                <path d="M0 -24 L4 0 L0 24 L-4 0 Z" class="fill-[#5a8aa3]/70 dark:fill-[#4d7488]" />
+                <path d="M-24 0 L0 -4 L24 0 L0 4 Z" class="fill-[#5a8aa3]/40 dark:fill-[#4d7488]/70" />
+                <path d="M0 -24 L4 0 L-4 0 Z" class="fill-strawhat-500" />
+                <text y="-27" text-anchor="middle" font-size="8" font-weight="800" class="fill-[#5a8aa3] dark:fill-[#4d7488]">N</text>
+              </g>
 
               {/* Sea names */}
               <g font-weight="800" letter-spacing="4" class="fill-[#5a8aa3]/70 dark:fill-[#4d7488]">
@@ -593,7 +634,18 @@ export default function WorldMap() {
                     <span class="rounded bg-strawhat-500 px-1.5 py-0.5 text-[10px] font-bold text-white">You are here</span>
                   </Show>
                 </div>
-                <For each={card()!.arcs.filter((id) => nodeById.has(id) && arcProgress(id))}>
+                <Show when={stateOf(card()!) === 'here' && nextUp()}>
+                  <button
+                    class="mb-1 w-full rounded-md bg-strawhat-500 px-2 py-1 text-left text-[11px] font-semibold text-white hover:bg-strawhat-600"
+                    onClick={() => {
+                      setBig(false);
+                      revealEpisode(nextUp()!.ep.id);
+                    }}
+                  >
+                    ▶ Continue: {nextUp()!.ep.title.split(' - ')[0]}
+                  </button>
+                </Show>
+                <For each={arcsOf(card()!).filter((id) => nodeById.has(id) && arcProgress(id))}>
                   {(id) => {
                     const prog = () => arcProgress(id)!;
                     const node = nodeById.get(id)!;
@@ -645,7 +697,8 @@ export default function WorldMap() {
               <span class="flex items-center gap-1.5"><i class="inline-block size-2.5 rounded-full border border-sea-400 bg-sea-50 dark:bg-sea-900" /> Ahead</span>
             </Show>
             <span class="ml-auto">
-              {prefs.spoilerSafe ? 'Spoiler-safe: places appear as you reach them.' : 'Not to scale.'} Bigger islands are longer arcs.
+              {prefs.spoilerSafe ? 'Spoiler-safe: places and arcs appear as you reach them.' : 'Not to scale.'} Bigger islands are longer arcs.
+              <Show when={big()}> Keys: + and − zoom, 0 whole map, H where I am, Esc closes.</Show>
             </span>
           </div>
         </div>

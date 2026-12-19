@@ -5,7 +5,7 @@ import { episodeIncluded } from './filter';
 import { isWatched, watchedAt } from '../store/progress';
 import { prefs } from '../store/prefs';
 import { trakt } from '../store/trakt';
-import { measurePace, type Play } from './pace';
+import { measurePace, realPlays, watchedSince, type Play } from './pace';
 import { isAlternativeEntry, isDone } from './alternatives';
 import { extraCategory, type ExtraCategory } from './guide';
 import { BOUNTY_REVEALS, CREW } from './bounties';
@@ -281,6 +281,8 @@ export const stats = createMemo(() => {
     perGroup,
     extras: EXTRA_KINDS.map(([k]) => ({ key: k, ...extras[k] })),
     kinds: ['main', ...EXTRA_KINDS.map(([k]) => k)].map((k) => ({ key: k, ...kinds[k] })).filter((k) => k.total > 0),
+    // what you watched today, this week and this month (bulk marks left out)
+    recent: watchedSince(realPlays(localPlays), now),
     // pace and finish estimates (null / empty without recent watching)
     pacePerDay,
     historyPace,

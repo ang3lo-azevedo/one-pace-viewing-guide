@@ -18,55 +18,78 @@ interface Option<T> {
   title?: string;
 }
 
-/** One preference: a label and a row of options, the picked one filled. */
-function Choice<T>(props: { label: string; hint?: string; options: Option<T>[]; value: T; onPick: (v: T) => void }) {
+/** One setting: name and hint on the left, its control on the right (stacked on phones). */
+function Setting(props: { label: string; hint?: JSX.Element; children: JSX.Element }) {
   return (
-    <div class="space-y-1.5">
-      <div class="text-xs font-semibold text-sea-700 dark:text-sea-200">{props.label}</div>
-      <div class="flex flex-wrap gap-1.5">
-        <For each={props.options}>
-          {(o) => (
-            <button
-              class="rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors"
-              classList={{
-                'border-accent-500 bg-accent-500 text-white': props.value === o.value,
-                'border-sea-300 text-sea-600 hover:border-accent-400 hover:text-accent-600 dark:border-sea-600 dark:text-sea-300 dark:hover:text-accent-300':
-                  props.value !== o.value,
-              }}
-              aria-pressed={props.value === o.value}
-              title={o.title}
-              onClick={() => props.onPick(o.value)}
-            >
-              {o.label}
-            </button>
-          )}
-        </For>
+    <div class="grid gap-x-6 gap-y-2 border-t border-sea-200/70 py-3 first:border-t-0 first:pt-0 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center dark:border-sea-800/70">
+      <div class="min-w-0">
+        <div class="text-sm font-semibold text-sea-800 dark:text-sea-100">{props.label}</div>
+        <Show when={props.hint}>
+          <div class="mt-0.5 text-[11px] leading-snug text-sea-500 dark:text-sea-400">{props.hint}</div>
+        </Show>
       </div>
-      <Show when={props.hint}>
-        <div class="text-[11px] leading-snug text-sea-500 dark:text-sea-400">{props.hint}</div>
-      </Show>
+      <div class="flex flex-wrap items-center gap-1.5 sm:justify-end">{props.children}</div>
     </div>
   );
 }
 
-function Group(props: { title: string; note?: string; children: JSX.Element }) {
+/** Options side by side in one pill, the picked one filled. */
+function Segmented<T>(props: { options: Option<T>[]; value: T; onPick: (v: T) => void; label: string }) {
   return (
-    <section class="space-y-3">
-      <div>
-        <h3 class="text-[11px] font-bold uppercase tracking-widest text-accent-600 dark:text-accent-400">{props.title}</h3>
-        <Show when={props.note}>
-          <p class="mt-0.5 text-[11px] leading-snug text-sea-500 dark:text-sea-400">{props.note}</p>
-        </Show>
-      </div>
-      {props.children}
-    </section>
+    <div class="inline-flex flex-wrap gap-0.5 rounded-lg border border-sea-200 bg-sea-100/70 p-0.5 dark:border-sea-700 dark:bg-sea-950/50" role="radiogroup" aria-label={props.label}>
+      <For each={props.options}>
+        {(o) => (
+          <button
+            class="rounded-md px-2.5 py-1 text-xs font-semibold transition-colors"
+            classList={{
+              'bg-accent-500 text-white shadow-sm': props.value === o.value,
+              'text-sea-600 hover:bg-white hover:text-accent-600 dark:text-sea-300 dark:hover:bg-sea-800 dark:hover:text-accent-300': props.value !== o.value,
+            }}
+            role="radio"
+            aria-checked={props.value === o.value}
+            title={o.title}
+            onClick={() => props.onPick(o.value)}
+          >
+            {o.label}
+          </button>
+        )}
+      </For>
+    </div>
   );
 }
+
+/** One preference: a label and its options. */
+function Choice<T>(props: { label: string; hint?: JSX.Element; options: Option<T>[]; value: T; onPick: (v: T) => void }) {
+  return (
+    <Setting label={props.label} hint={props.hint}>
+      <Segmented label={props.label} options={props.options} value={props.value} onPick={props.onPick} />
+    </Setting>
+  );
+}
+
+const TABS = [
+  { id: 'watching', label: 'Watching' },
+  { id: 'display', label: 'Display' },
+  { id: 'content', label: 'Content' },
+  { id: 'versions', label: 'Versions' },
+  { id: 'progress', label: 'Progress & goal' },
+  { id: 'trakt', label: 'Trakt' },
+] as const;
+type Tab = (typeof TABS)[number]['id'];
+const TAB_KEY = 'op-prefs-tab';
 
 /** Everything about how you watch and how the guide is laid out, in one collapsible section. */
 export default function Preferences() {
   // Stays open across the reload a version change needs.
   const [open, setOpen] = createSignal(wasOpen('prefs') ?? false);
+  const [tab, setTab] = createSignal<Tab>((() => {
+    const saved = sessionStorage.getItem(TAB_KEY);
+    return TABS.some((t) => t.id === saved) ? (saved as Tab) : 'watching';
+  })());
+  const pickTab = (t: Tab) => {
+    setTab(t);
+    sessionStorage.setItem(TAB_KEY, t);
+  };
   return (
     <div class="card overflow-hidden" id="preferences" data-open-key={open() ? 'prefs' : undefined} data-open-title="Preferences">
       <button
@@ -88,116 +111,189 @@ export default function Preferences() {
       </button>
 
       <Show when={open()}>
-        <div class="grid gap-x-8 gap-y-6 border-t border-sea-200 px-4 py-4 sm:grid-cols-2 lg:grid-cols-3 dark:border-sea-800">
-          <Group title="Viewing">
-            <Choice<Prefs['streamSource']>
-              label="Watch on"
-              value={prefs.streamSource}
-              onPick={(v) => setPrefs('streamSource', v)}
-              options={[
-                { value: 'onepace', label: 'One Pace', title: 'The red watch button opens onepace.net' },
-                { value: 'stremio', label: 'Stremio', title: 'The red watch button opens Stremio Web' },
-                { value: 'netflix', label: 'Netflix', title: 'For the Live Action' },
-                { value: 'crunchyroll', label: 'Crunchyroll', title: 'For the original anime episodes' },
-              ]}
-              hint="The red watch button opens this when an entry has it, otherwise One Pace or Stremio. Films and specials also get a Where to stream link."
-            />
-            <Choice<Prefs['stremioAddon']>
-              label="Stremio addon"
-              value={prefs.stremioAddon}
-              onPick={setStremioAddon}
-              options={[
-                { value: 'arl', label: 'onepace.arl.sh', title: 'The One Pace addon at onepace.arl.sh' },
-                { value: 'e6ip', label: 'onepace.e6ip.com', title: 'The One Pace addon at onepace.e6ip.com (P2P / Debrid), which also has the newest releases' },
-              ]}
-              hint="Which One Pace addon the Stremio links open. Install the same one in Stremio. Changing it reloads the page."
-            />
-            <Choice<boolean>
-              label="Spoiler-safe"
-              value={prefs.spoilerSafe}
-              onPick={(v) => setPrefs('spoilerSafe', v)}
-              options={[
-                { value: true, label: 'On', title: 'Hide episode subtitles; reveal on hover' },
-                { value: false, label: 'Off', title: 'Show full episode titles' },
-              ]}
-              hint="Hides episode subtitles until you hover them."
-            />
-            <Show when={prefs.spoilerSafe}>
-              <Choice<boolean>
-                label="Titles of watched episodes"
-                value={prefs.revealWatched}
-                onPick={(v) => setPrefs('revealWatched', v)}
+        <div class="border-t border-sea-200 dark:border-sea-800">
+          <div class="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-sea-200 px-3 pt-2 dark:border-sea-800" role="tablist" aria-label="Preference groups">
+            <For each={TABS}>
+              {(t) => (
+                <button
+                  role="tab"
+                  aria-selected={tab() === t.id}
+                  class="-mb-px whitespace-nowrap rounded-t-md border-b-2 px-3 py-2 text-xs font-semibold transition-colors"
+                  classList={{
+                    'border-accent-500 text-accent-600 dark:text-accent-300': tab() === t.id,
+                    'border-transparent text-sea-500 hover:text-sea-800 dark:text-sea-400 dark:hover:text-sea-100': tab() !== t.id,
+                  }}
+                  onClick={() => pickTab(t.id)}
+                >
+                  {t.label}
+                </button>
+              )}
+            </For>
+          </div>
+
+          <div class="px-4 py-4" role="tabpanel">
+            <Show when={tab() === 'watching'}>
+              <Choice<Prefs['streamSource']>
+                label="Watch on"
+                value={prefs.streamSource}
+                onPick={(v) => setPrefs('streamSource', v)}
                 options={[
-                  { value: true, label: 'Show' },
-                  { value: false, label: 'Keep hidden' },
+                  { value: 'onepace', label: 'One Pace', title: 'The red watch button opens onepace.net' },
+                  { value: 'stremio', label: 'Stremio', title: 'The red watch button opens Stremio Web' },
+                  { value: 'netflix', label: 'Netflix', title: 'For the Live Action' },
+                  { value: 'crunchyroll', label: 'Crunchyroll', title: 'For the original anime episodes' },
                 ]}
-                hint="Once you mark an episode watched, its full title shows."
+                hint="What the red watch button opens when an entry has it, otherwise One Pace or Stremio. Films and specials also get a Where to stream link."
+              />
+              <Choice<Prefs['stremioAddon']>
+                label="Stremio addon"
+                value={prefs.stremioAddon}
+                onPick={setStremioAddon}
+                options={[
+                  { value: 'arl', label: 'onepace.arl.sh', title: 'The One Pace addon at onepace.arl.sh' },
+                  { value: 'e6ip', label: 'onepace.e6ip.com', title: 'The One Pace addon at onepace.e6ip.com (P2P / Debrid), which also has the newest releases' },
+                ]}
+                hint="Which One Pace addon the Stremio links open. Install the same one in Stremio. Changing it reloads the page."
+              />
+              <Choice<boolean>
+                label="Spoiler-safe"
+                value={prefs.spoilerSafe}
+                onPick={(v) => setPrefs('spoilerSafe', v)}
+                options={[
+                  { value: true, label: 'On', title: 'Hide episode subtitles; reveal on hover' },
+                  { value: false, label: 'Off', title: 'Show full episode titles' },
+                ]}
+                hint="Hides episode subtitles until you hover them, and the places on the world map you have not reached."
+              />
+              <Show when={prefs.spoilerSafe}>
+                <Choice<boolean>
+                  label="Titles of watched episodes"
+                  value={prefs.revealWatched}
+                  onPick={(v) => setPrefs('revealWatched', v)}
+                  options={[
+                    { value: true, label: 'Show' },
+                    { value: false, label: 'Keep hidden' },
+                  ]}
+                  hint="Once you mark an episode watched, its full title shows."
+                />
+              </Show>
+              <Choice<boolean>
+                label="Confirm bulk marks"
+                value={prefs.confirmBulk}
+                onPick={(v) => setPrefs('confirmBulk', v)}
+                options={[
+                  { value: true, label: 'Ask first' },
+                  { value: false, label: 'Just do it' },
+                ]}
+                hint="Mark arc, Mark saga, Catch up and Mark all."
+              />
+              <Choice<boolean>
+                label="Catch up"
+                value={prefs.catchUpExtras}
+                onPick={(v) => setPrefs('catchUpExtras', v)}
+                options={[
+                  { value: true, label: 'Includes extras' },
+                  { value: false, label: 'Main route only' },
+                ]}
+                hint="Whether Catch up also marks the films, specials, Live Action and filler before that point."
               />
             </Show>
-            <Choice<Prefs['theme']>
-              label="Theme"
-              value={prefs.theme}
-              onPick={(v) => setPrefs('theme', v)}
-              options={[
-                { value: 'system', label: 'System', title: 'Follow your device' },
-                { value: 'light', label: 'Light' },
-                { value: 'dark', label: 'Dark' },
-              ]}
-            />
-            <Choice<Prefs['ratingsShown']>
-              label="Ratings shown"
-              value={prefs.ratingsShown}
-              onPick={(v) => setPrefs('ratingsShown', v)}
-              options={[
-                { value: 'both', label: 'Both' },
-                { value: 'seriesgraph', label: 'IMDb', title: 'Only the star rating (IMDb)' },
-                { value: 'trakt', label: 'Trakt' },
-              ]}
-            />
-            <Choice<Prefs['longTimes']>
-              label="Long times"
-              value={prefs.longTimes}
-              onPick={(v) => setPrefs('longTimes', v)}
-              options={[
-                { value: 'days', label: 'Days (12d 1h)' },
-                { value: 'hours', label: 'Hours (289h)' },
-              ]}
-            />
-          </Group>
 
-          <Group title="What to include" note="Part of your watch-through: changes the list, your percentages and the times.">
-            <Choice<boolean>
-              label="Extras"
-              value={prefs.canonOnly}
-              onPick={(v) => setPrefs('canonOnly', v)}
-              options={[
-                { value: false, label: 'Show' },
-                { value: true, label: 'Hide' },
-              ]}
-              hint="Hiding them leaves only the main One Pace route: no films, specials, Live Action, filler, original anime or alternatives."
-            />
-            <Choice<boolean>
-              label="Non-canon"
-              value={prefs.hideNonCanon}
-              onPick={(v) => setPrefs('hideNonCanon', v)}
-              options={[
-                { value: false, label: 'Show' },
-                { value: true, label: 'Hide' },
-              ]}
-              hint="Hides films, filler and most specials. Canon extras like the Live Action stay."
-            />
-            <div class="space-y-1.5">
-              <div class="text-xs font-semibold text-sea-700 dark:text-sea-200">Content</div>
-              <div class="flex flex-wrap gap-1.5">
+            <Show when={tab() === 'display'}>
+              <Choice<Prefs['theme']>
+                label="Theme"
+                value={prefs.theme}
+                onPick={(v) => setPrefs('theme', v)}
+                options={[
+                  { value: 'system', label: 'System', title: 'Follow your device' },
+                  { value: 'light', label: 'Light' },
+                  { value: 'dark', label: 'Dark' },
+                ]}
+                hint="This device only."
+              />
+              <Choice<Prefs['openAt']>
+                label="When the site opens"
+                value={prefs.openAt}
+                onPick={(v) => setPrefs('openAt', v)}
+                options={[
+                  { value: 'last', label: 'Jump to my next episode' },
+                  { value: 'top', label: 'Start at the top' },
+                ]}
+                hint="Either way your saga, arc and episode are opened; this is whether the page also scrolls down to it. This device only."
+              />
+              <Choice<Prefs['ratingsShown']>
+                label="Ratings shown"
+                value={prefs.ratingsShown}
+                onPick={(v) => setPrefs('ratingsShown', v)}
+                options={[
+                  { value: 'both', label: 'Both' },
+                  { value: 'seriesgraph', label: 'IMDb', title: 'Only the star rating (IMDb)' },
+                  { value: 'trakt', label: 'Trakt' },
+                ]}
+              />
+              <Choice<Prefs['longTimes']>
+                label="Long times"
+                value={prefs.longTimes}
+                onPick={(v) => setPrefs('longTimes', v)}
+                options={[
+                  { value: 'days', label: 'Days (12d 1h)' },
+                  { value: 'hours', label: 'Hours (289h)' },
+                ]}
+              />
+              <Choice<Prefs['liveActionPlacement']>
+                label="Live Action"
+                value={prefs.liveActionPlacement}
+                onPick={(v) => setPrefs('liveActionPlacement', v)}
+                options={[
+                  { value: 'arc', label: 'Next to each arc', title: 'Watch each episode where the guide places it (some reveal things early)' },
+                  { value: 'post-enies-lobby-arc', label: 'After Post-Enies Lobby', title: 'Watch it all once the earlier reveals are covered' },
+                  { value: 'thriller-bark-arc', label: 'After Thriller Bark' },
+                ]}
+                hint="After Thriller Bark is the safest: some episodes show things the anime only reveals by then."
+              />
+              <Choice<boolean>
+                label="Final Saga"
+                value={prefs.splitFinalSaga}
+                onPick={(v) => setPrefs('splitFinalSaga', v)}
+                options={[
+                  { value: false, label: 'One saga' },
+                  { value: true, label: 'Egghead and Elbaph separate' },
+                ]}
+              />
+            </Show>
+
+            <Show when={tab() === 'content'}>
+              <p class="mb-3 text-[11px] leading-snug text-sea-500 dark:text-sea-400">Part of your watch-through: changes the list, your percentages and the times.</p>
+              <Choice<boolean>
+                label="Extras"
+                value={prefs.canonOnly}
+                onPick={(v) => setPrefs('canonOnly', v)}
+                options={[
+                  { value: false, label: 'Show' },
+                  { value: true, label: 'Hide' },
+                ]}
+                hint="Hiding them leaves only the main One Pace route: no films, specials, Live Action, filler, original anime or alternatives."
+              />
+              <Choice<boolean>
+                label="Non-canon"
+                value={prefs.hideNonCanon}
+                onPick={(v) => setPrefs('hideNonCanon', v)}
+                options={[
+                  { value: false, label: 'Show' },
+                  { value: true, label: 'Hide' },
+                ]}
+                hint="Hides films, filler and most specials. Canon extras like the Live Action stay."
+              />
+              <Setting label="Each kind of extra" hint="Tap to show or hide it.">
                 <For each={CONTENT}>
                   {(cat) => {
                     const on = () => !prefs.canonOnly && !prefs.hiddenExtras.includes(cat);
                     return (
                       <button
-                        class="rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors"
+                        class="rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors"
                         classList={{
                           'border-accent-500 bg-accent-500 text-white': on(),
-                          'border-sea-300 text-sea-600 line-through decoration-1 hover:border-accent-400 dark:border-sea-600 dark:text-sea-400': !on(),
+                          'border-sea-300 text-sea-500 line-through decoration-1 hover:border-accent-400 dark:border-sea-600 dark:text-sea-400': !on(),
                         }}
                         aria-pressed={on()}
                         title={on() ? `Hide ${EXTRA_LABELS[cat]}` : `Show ${EXTRA_LABELS[cat]}`}
@@ -211,193 +307,144 @@ export default function Preferences() {
                     );
                   }}
                 </For>
-              </div>
-              <div class="text-[11px] leading-snug text-sea-500 dark:text-sea-400">Tap to show or hide each kind of extra.</div>
-            </div>
-          </Group>
+              </Setting>
+            </Show>
 
-          <Group title="Versions" note="Your main route for each of these. Changing one reloads the page.">
-            <Choice<boolean>
-              label="The other versions"
-              value={!prefs.hiddenExtras.includes('alternatives')}
-              onPick={(show) => {
-                if (show !== !prefs.hiddenExtras.includes('alternatives')) toggleExtra('alternatives');
-              }}
-              options={[
-                { value: true, label: 'Show as Alternative' },
-                { value: false, label: 'Hide' },
-              ]}
-              hint="Shown, they stay in the list tagged Alternative and never count as remaining. Also hides other alternative cuts (like the unfixed Fish-Man Island 07)."
-            />
-            <For each={VERSION_SETS}>
-              {(set) => <Choice<string> label={set.label} value={prefs.versions[set.key]} onPick={(v) => setVersion(set.key, v)} options={set.options} />}
-            </For>
-          </Group>
-
-          <Group title="Layout">
-            <Choice<Prefs['liveActionPlacement']>
-              label="Live Action"
-              value={prefs.liveActionPlacement}
-              onPick={(v) => setPrefs('liveActionPlacement', v)}
-              options={[
-                { value: 'arc', label: 'Next to each arc', title: 'Watch each episode where the guide places it (some reveal things early)' },
-                { value: 'post-enies-lobby-arc', label: 'After Post-Enies Lobby', title: 'Watch it all once the earlier reveals are covered' },
-                { value: 'thriller-bark-arc', label: 'After Thriller Bark' },
-              ]}
-              hint="After Thriller Bark is the safest: some episodes show things the anime only reveals by then."
-            />
-            <Choice<boolean>
-              label="Final Saga"
-              value={prefs.splitFinalSaga}
-              onPick={(v) => setPrefs('splitFinalSaga', v)}
-              options={[
-                { value: false, label: 'One saga' },
-                { value: true, label: 'Egghead and Elbaph separate' },
-              ]}
-            />
-            <Choice<boolean>
-              label="Catch up"
-              value={prefs.catchUpExtras}
-              onPick={(v) => setPrefs('catchUpExtras', v)}
-              options={[
-                { value: true, label: 'Includes extras' },
-                { value: false, label: 'Main route only' },
-              ]}
-              hint="Whether Catch up also marks the films, specials, Live Action and filler before that point."
-            />
-          </Group>
-
-          <Group title="Behaviour">
-            <div class="space-y-1.5">
-              <div class="text-xs font-semibold text-sea-700 dark:text-sea-200">Pace a day</div>
-              <div class="flex flex-wrap items-center gap-1.5">
-                <For each={PACES}>
-                  {([value, label]) => (
-                    <button
-                      class="rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors"
-                      classList={{
-                        'border-accent-500 bg-accent-500 text-white': prefs.paceMinutes === value,
-                        'border-sea-300 text-sea-600 hover:border-accent-400 dark:border-sea-600 dark:text-sea-300': prefs.paceMinutes !== value,
-                      }}
-                      onClick={() => setPrefs('paceMinutes', value)}
-                    >
-                      {label}
-                    </button>
-                  )}
-                </For>
-                <CustomPace />
-              </div>
-              <div class="text-[11px] leading-snug text-sea-500 dark:text-sea-400">For the finish dates. Auto uses your recent watching (or Trakt history).</div>
-            </div>
-            <Choice<string>
-              label="Goal: finish before"
-              value={prefs.goalDate == null ? 'off' : GOALS.some((g) => g.date === prefs.goalDate && !prefs.goalName) ? prefs.goalDate : 'custom'}
-              onPick={(v) => {
-                if (v === 'off') setPrefs({ goalDate: null, goalName: null });
-                else if (v === 'custom') setPrefs({ goalDate: prefs.goalDate ?? new Date(Date.now() + 90 * 86_400_000).toISOString().slice(0, 10), goalName: prefs.goalName ?? 'my goal' });
-                else setPrefs({ goalDate: v, goalName: null });
-              }}
-              options={[
-                { value: 'off', label: 'No goal' },
-                ...GOALS.map((g) => ({ value: g.date, label: g.short, title: g.estimated })),
-                { value: 'custom', label: 'My own date' },
-              ]}
-              hint="Shows a countdown under Time left, the pace it needs, and whether yours gets you there in time."
-            />
-            <Show when={prefs.goalDate}>
-              <div class="flex flex-wrap items-center gap-2 text-xs">
-                <input
-                  type="date"
-                  class="rounded-md border border-sea-300 bg-transparent px-2 py-1 dark:border-sea-600"
-                  value={prefs.goalDate!}
-                  onChange={(e) => {
-                    const v = e.currentTarget.value;
-                    if (!v) return;
-                    // Moving a preset's date (once it is announced) keeps its name.
-                    const preset = GOALS.find((g) => g.date === prefs.goalDate);
-                    setPrefs({ goalDate: v, goalName: prefs.goalName ?? (preset && v !== preset.date ? preset.short : null) });
-                  }}
-                  aria-label="Goal date"
-                />
-                <input
-                  type="text"
-                  class="w-40 rounded-md border border-sea-300 bg-transparent px-2 py-1 dark:border-sea-600"
-                  placeholder={GOALS.find((g) => g.date === prefs.goalDate)?.short ?? 'Name (optional)'}
-                  value={prefs.goalName ?? ''}
-                  onChange={(e) => setPrefs('goalName', e.currentTarget.value.trim() || null)}
-                  aria-label="Goal name"
-                />
-              </div>
-              <Choice<Prefs['goalScope']>
-                label="Goal covers"
-                value={prefs.goalScope}
-                onPick={(v) => setPrefs('goalScope', v)}
+            <Show when={tab() === 'versions'}>
+              <p class="mb-3 text-[11px] leading-snug text-sea-500 dark:text-sea-400">Your main route for each of these. Changing one reloads the page, keeping your place.</p>
+              <Choice<boolean>
+                label="The other versions"
+                value={!prefs.hiddenExtras.includes('alternatives')}
+                onPick={(show) => {
+                  if (show !== !prefs.hiddenExtras.includes('alternatives')) toggleExtra('alternatives');
+                }}
                 options={[
-                  { value: 'canon', label: 'Canon route', title: 'The essentials: the main One Pace route, no films, filler or other extras' },
-                  { value: 'all', label: 'Everything', title: 'Everything in your list, extras included' },
+                  { value: true, label: 'Show as Alternative' },
+                  { value: false, label: 'Hide' },
+                ]}
+                hint="Shown, they stay in the list tagged Alternative and never count as remaining. Also hides other alternative cuts (like the unfixed Fish-Man Island 07)."
+              />
+              <For each={VERSION_SETS}>
+                {(set) => (
+                  <Choice<string>
+                    label={set.label}
+                    value={prefs.versions[set.key]}
+                    onPick={(v) => setVersion(set.key, v)}
+                    options={set.options}
+                    hint={set.options.find((o) => o.value === prefs.versions[set.key])?.title}
+                  />
+                )}
+              </For>
+            </Show>
+
+            <Show when={tab() === 'progress'}>
+              <Setting label="Pace a day" hint="For the finish dates and the goal. Auto uses your recent watching (or Trakt history).">
+                <Segmented<number | null>
+                  label="Pace a day"
+                  options={PACES.map(([value, label]) => ({ value, label }))}
+                  value={prefs.paceMinutes}
+                  onPick={(v) => setPrefs('paceMinutes', v)}
+                />
+                <CustomPace />
+              </Setting>
+              <Choice<Prefs['paceWindowDays']>
+                label="Auto pace averages over"
+                value={prefs.paceWindowDays}
+                onPick={(v) => setPrefs('paceWindowDays', v)}
+                options={[
+                  { value: 7, label: '7 days', title: 'Follows changes in your watching quickly' },
+                  { value: 14, label: '14 days' },
+                  { value: 28, label: '28 days', title: 'Steadier, slow to change' },
+                ]}
+                hint="Days without watching count too, so a shorter window reacts faster to how much you watch now."
+              />
+              <Choice<string>
+                label="Goal: finish before"
+                value={prefs.goalDate == null ? 'off' : GOALS.some((g) => g.date === prefs.goalDate && !prefs.goalName) ? prefs.goalDate : 'custom'}
+                onPick={(v) => {
+                  if (v === 'off') setPrefs({ goalDate: null, goalName: null });
+                  else if (v === 'custom')
+                    setPrefs({ goalDate: prefs.goalDate ?? new Date(Date.now() + 90 * 86_400_000).toISOString().slice(0, 10), goalName: prefs.goalName ?? 'my goal' });
+                  else setPrefs({ goalDate: v, goalName: null });
+                }}
+                options={[
+                  { value: 'off', label: 'No goal' },
+                  ...GOALS.map((g) => ({ value: g.date, label: g.short, title: g.estimated })),
+                  { value: 'custom', label: 'My own date' },
+                ]}
+                hint="Shows a countdown under Time left, the pace it needs, and whether yours gets you there in time."
+              />
+              <Show when={prefs.goalDate}>
+                <Setting label="Goal date and name" hint={GOALS.find((g) => g.date === prefs.goalDate)?.estimated}>
+                  <input
+                    type="date"
+                    class="rounded-md border border-sea-300 bg-transparent px-2 py-1 text-xs dark:border-sea-600"
+                    value={prefs.goalDate!}
+                    onChange={(e) => {
+                      const v = e.currentTarget.value;
+                      if (!v) return;
+                      // Moving a preset's date (once it is announced) keeps its name.
+                      const preset = GOALS.find((g) => g.date === prefs.goalDate);
+                      setPrefs({ goalDate: v, goalName: prefs.goalName ?? (preset && v !== preset.date ? preset.short : null) });
+                    }}
+                    aria-label="Goal date"
+                  />
+                  <input
+                    type="text"
+                    class="w-40 rounded-md border border-sea-300 bg-transparent px-2 py-1 text-xs dark:border-sea-600"
+                    placeholder={GOALS.find((g) => g.date === prefs.goalDate)?.short ?? 'Name (optional)'}
+                    value={prefs.goalName ?? ''}
+                    onChange={(e) => setPrefs('goalName', e.currentTarget.value.trim() || null)}
+                    aria-label="Goal name"
+                  />
+                </Setting>
+                <Choice<Prefs['goalScope']>
+                  label="Goal covers"
+                  value={prefs.goalScope}
+                  onPick={(v) => setPrefs('goalScope', v)}
+                  options={[
+                    { value: 'canon', label: 'Canon route', title: 'The essentials: the main One Pace route, no films, filler or other extras' },
+                    { value: 'all', label: 'Everything', title: 'Everything in your list, extras included' },
+                  ]}
+                />
+              </Show>
+            </Show>
+
+            <Show when={tab() === 'trakt'}>
+              <Show when={!isConnected()}>
+                <p class="mb-3 rounded-md bg-sea-100 px-3 py-2 text-[11px] text-sea-600 dark:bg-sea-950/60 dark:text-sea-300">
+                  Connect Trakt (top of the page) to use these.
+                </p>
+              </Show>
+              <Choice<boolean>
+                label="Rate on Trakt after watching"
+                value={prefs.askRate}
+                onPick={(v) => setPrefs('askRate', v)}
+                options={[
+                  { value: true, label: 'Ask me' },
+                  { value: false, label: "Don't ask" },
                 ]}
               />
+              <Choice<boolean>
+                label="Sync preferences with Trakt"
+                value={prefs.syncPrefs}
+                onPick={(v) => setPrefs('syncPrefs', v)}
+                options={[
+                  { value: true, label: 'Sync' },
+                  { value: false, label: 'This device only' },
+                ]}
+                hint={
+                  !prefs.syncPrefs
+                    ? 'Keeps these the same on all your devices, in a private list on your Trakt account. The theme and where the site opens stay per device.'
+                    : !isConnected()
+                      ? 'Connect Trakt to sync.'
+                      : prefsSyncState().error
+                        ? `Could not sync with Trakt: ${prefsSyncState().error}`
+                        : 'Synced through a private list on your Trakt account. Turning this on takes the preferences already saved there. The theme and where the site opens stay per device.'
+                }
+              />
             </Show>
-            <Choice<Prefs['paceWindowDays']>
-              label="Auto pace averages over"
-              value={prefs.paceWindowDays}
-              onPick={(v) => setPrefs('paceWindowDays', v)}
-              options={[
-                { value: 7, label: '7 days', title: 'Follows changes in your watching quickly' },
-                { value: 14, label: '14 days' },
-                { value: 28, label: '28 days', title: 'Steadier, slow to change' },
-              ]}
-              hint="Days left out of watching count too, so a shorter window reacts faster to how much you watch now."
-            />
-            <Choice<Prefs['openAt']>
-              label="When the site opens"
-              value={prefs.openAt}
-              onPick={(v) => setPrefs('openAt', v)}
-              options={[
-                { value: 'last', label: 'Jump to my next episode' },
-                { value: 'top', label: 'Start at the top' },
-              ]}
-              hint="Either way your saga, arc and episode are opened; this is whether the page also scrolls down to it."
-            />
-            <Choice<boolean>
-              label="Rate on Trakt after watching"
-              value={prefs.askRate}
-              onPick={(v) => setPrefs('askRate', v)}
-              options={[
-                { value: true, label: 'Ask me' },
-                { value: false, label: "Don't ask" },
-              ]}
-              hint="Only when Trakt is connected."
-            />
-            <Choice<boolean>
-              label="Sync preferences with Trakt"
-              value={prefs.syncPrefs}
-              onPick={(v) => setPrefs('syncPrefs', v)}
-              options={[
-                { value: true, label: 'Sync' },
-                { value: false, label: 'This device only' },
-              ]}
-              hint={
-                !prefs.syncPrefs
-                  ? 'Keeps these the same on all your devices, in a private list on your Trakt account. The theme and where the site opens stay per device.'
-                  : !isConnected()
-                    ? 'Connect Trakt to sync.'
-                    : prefsSyncState().error
-                      ? `Could not sync with Trakt: ${prefsSyncState().error}`
-                      : 'Synced through a private list on your Trakt account. Turning this on takes the preferences already saved there. The theme and where the site opens stay per device.'
-              }
-            />
-            <Choice<boolean>
-              label="Confirm bulk marks"
-              value={prefs.confirmBulk}
-              onPick={(v) => setPrefs('confirmBulk', v)}
-              options={[
-                { value: true, label: 'Ask first' },
-                { value: false, label: 'Just do it' },
-              ]}
-              hint="Mark arc, Mark saga, Catch up and Mark all."
-            />
-          </Group>
+          </div>
         </div>
       </Show>
     </div>

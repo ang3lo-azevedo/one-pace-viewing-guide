@@ -44,6 +44,9 @@ function Big(props: { value: string; label: string; color: string }) {
   );
 }
 
+/** "45m", "2h 05m". */
+const fmtShort = (min: number) => (Math.round(min) < 60 ? `${Math.round(min)}m` : fmtHours(min));
+
 function Row(props: { label: string; value: string; title?: string }) {
   return (
     <div class="flex items-baseline justify-between gap-2 border-t border-sea-200 py-1 text-xs dark:border-sea-800" title={props.title}>
@@ -379,6 +382,22 @@ export default function VoyageHero() {
       <div class="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
         <Panel title="Watched" accent="text-accent-600 dark:text-accent-400">
           <Big value={fmtSpan(s().minWatched)} label={`of ${fmtSpan(s().minTotal)} in your list`} color="text-accent-600 dark:text-accent-300" />
+          <div class="mb-2 grid grid-cols-3 gap-1.5">
+            <For each={[['Today', s().recent.today], ['Week', s().recent.week], ['Month', s().recent.month]] as const}>
+              {([label, r]) => (
+                <div
+                  class="min-w-0 rounded-lg bg-sea-100 px-2 py-1.5 dark:bg-sea-950/60"
+                  title={`${r.count} ${r.count === 1 ? 'entry' : 'entries'} watched ${label === 'Today' ? 'today' : label === 'Week' ? 'this week (since Monday)' : 'this month'}. Marking many at once (Catch up, an import) is not counted.`}
+                >
+                  <div class="truncate text-[10px] font-semibold uppercase tracking-wide text-sea-500 dark:text-sea-400">{label}</div>
+                  <div class="whitespace-nowrap font-display text-sm font-black tabular-nums text-accent-600 dark:text-accent-300">{fmtShort(r.min)}</div>
+                  <div class="text-[10px] text-sea-500 dark:text-sea-400">
+                    {r.count} {r.count === 1 ? 'entry' : 'entries'}
+                  </div>
+                </div>
+              )}
+            </For>
+          </div>
           <Row label="Entries" value={`${s().selWatched}/${s().selTotal}`} title="Everything in your list: episodes, films, specials..." />
           <For each={s().kinds.filter((k) => k.key === 'main')}>
             {(k) => <Row label="Main route" value={`${k.watched}/${k.total}`} title={`${fmtSpan(k.minWatched)} of ${fmtSpan(k.minTotal)} watched`} />}

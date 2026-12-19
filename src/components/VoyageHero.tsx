@@ -184,14 +184,14 @@ function FinishLine() {
           </Show>
         </div>
 
-        <div class="flex items-center gap-1.5" role="radiogroup" aria-label="Watching pace">
-          <span class="text-[11px] text-sea-500 dark:text-sea-400">Pace a day</span>
+        <div class="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="Watching pace">
+          <span class="w-full whitespace-nowrap text-[11px] text-sea-500 sm:w-auto dark:text-sea-400">Pace a day</span>
           <For each={PACES}>
             {([value, label]) => (
               <button
                 role="radio"
                 aria-checked={prefs.paceMinutes === value}
-                class="rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors"
+                class="whitespace-nowrap rounded-md px-2 py-1 text-[11px] font-semibold transition-colors sm:py-0.5"
                 classList={{
                   'bg-accent-500 text-white': prefs.paceMinutes === value,
                   'text-sea-500 hover:text-sea-800 dark:text-sea-400 dark:hover:text-sea-100': prefs.paceMinutes !== value,
@@ -449,8 +449,8 @@ export default function VoyageHero() {
             <span class="text-xs transition-transform" classList={{ 'rotate-90': crewOpen() }} aria-hidden="true">
               ▶
             </span>
-            <span class="text-xs font-bold uppercase tracking-widest text-accent-600 dark:text-accent-400">Crew Bounties</span>
-            <span class="text-[11px] text-sea-400">
+            <span class="shrink-0 whitespace-nowrap text-xs font-bold uppercase tracking-widest text-accent-600 dark:text-accent-400">Crew Bounties</span>
+            <span class="min-w-0 truncate text-[11px] text-sea-400">
               · {s().crew.length} crew{s().crewAsOf ? ` · as of ${s().crewAsOf}` : ''}
             </span>
           </button>

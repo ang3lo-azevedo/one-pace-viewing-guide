@@ -305,7 +305,7 @@ export default function WorldMap() {
   };
   const onDown = (e: PointerEvent) => {
     // On the page, one finger scrolls the page; the full-screen map takes every touch.
-    if (e.pointerType === 'touch' && !big()) return;
+    if (e.pointerType === 'touch' && !big()) return showHint(e);
     pointers.set(e.pointerId, local(e));
     moved = false;
     cancelAnimationFrame(anim);
@@ -344,18 +344,18 @@ export default function WorldMap() {
   };
   const onWheel = (e: WheelEvent) => {
     // On the page the wheel scrolls; Ctrl + wheel (or any wheel in full screen) zooms.
-    if (!big() && !e.ctrlKey) {
-      setHint(true);
-      clearTimeout(hintTimer);
-      hintTimer = setTimeout(() => setHint(false), 1400);
-      return;
-    }
+    if (!big() && !e.ctrlKey) return showHint();
     e.preventDefault();
     const p = local(e);
     zoomAt(Math.exp(-e.deltaY * 0.0025), p.x, p.y);
   };
-  const [hint, setHint] = createSignal(false);
+  const [hint, setHint] = createSignal<'' | 'wheel' | 'touch'>('');
   let hintTimer: ReturnType<typeof setTimeout>;
+  function showHint(e?: PointerEvent) {
+    setHint(e && e.pointerType === 'touch' ? 'touch' : matchMedia('(pointer: coarse)').matches ? 'touch' : 'wheel');
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => setHint(''), 1800);
+  }
 
   // ---- Places: hover shows a card, a click keeps it ----
   const [hovered, setHovered] = createSignal<Place | null>(null);
@@ -391,7 +391,7 @@ export default function WorldMap() {
 
   const Btn = (props: { onClick: () => void; title: string; children: any }) => (
     <button
-      class="grid size-8 place-items-center rounded-md border border-sea-300 bg-white/90 text-sm font-bold text-sea-700 shadow-sm hover:border-accent-400 hover:text-accent-600 dark:border-sea-700 dark:bg-sea-900/90 dark:text-sea-200"
+      class="grid size-9 place-items-center rounded-md sm:size-8 border border-sea-300 bg-white/90 text-sm font-bold text-sea-700 shadow-sm hover:border-accent-400 hover:text-accent-600 dark:border-sea-700 dark:bg-sea-900/90 dark:text-sea-200"
       title={props.title}
       aria-label={props.title}
       onClick={(e) => {
@@ -637,7 +637,7 @@ export default function WorldMap() {
 
             <Show when={hint()}>
               <div class="pointer-events-none absolute inset-x-0 bottom-3 mx-auto w-fit rounded-md bg-sea-950/80 px-3 py-1.5 text-xs font-semibold text-white">
-                Hold Ctrl and scroll to zoom, or open full screen
+                {hint() === 'touch' ? 'Open full screen (⛶) to drag and pinch the map' : 'Hold Ctrl and scroll to zoom, or open full screen'}
               </div>
             </Show>
 
@@ -724,8 +724,11 @@ export default function WorldMap() {
               <span class="flex items-center gap-1.5"><i class="inline-block size-2.5 rounded-full border border-sea-400 bg-sea-50 dark:bg-sea-900" /> Ahead</span>
             </Show>
             <span class="ml-auto">
-              {prefs.spoilerSafe ? 'Spoiler-safe: places and arcs appear as you reach them.' : 'Not to scale.'} Bigger islands are longer arcs.
-              <Show when={big()}> Keys: + and − zoom, 0 whole map, H where I am, Esc closes.</Show>
+              {prefs.spoilerSafe ? 'Spoiler-safe: places appear as you reach them.' : 'Not to scale.'}
+              <span class="hidden sm:inline"> Bigger islands are longer arcs.</span>
+              <Show when={big()}>
+                <span class="hidden sm:inline"> Keys: + and − zoom, 0 whole map, H where I am, Esc closes.</span>
+              </Show>
             </span>
           </div>
         </div>

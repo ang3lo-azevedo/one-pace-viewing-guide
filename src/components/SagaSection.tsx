@@ -68,16 +68,16 @@ export default function SagaSection(props: { saga: FilteredSaga }) {
         <div
           role="button"
           tabindex="0"
-          class="flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer"
+          class="flex min-w-0 flex-1 items-start gap-2 text-left cursor-pointer sm:items-center sm:gap-3"
           data-toggle
           onClick={() => ((openByDefault = false), setOpen(!open()))}
           onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setOpen(!open()))}
           aria-expanded={open()}
         >
-          <span class="w-3 shrink-0 text-xs transition-transform" classList={{ 'rotate-90': open() }} aria-hidden="true">
+          <span class="mt-2 w-3 shrink-0 text-xs transition-transform sm:mt-0" classList={{ 'rotate-90': open() }} aria-hidden="true">
             ▶
           </span>
-          <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-strawhat-500/15 text-sm font-black text-strawhat-500" aria-hidden="true">
+          <span class="flex h-7 w-7 shrink-0 items-center self-start sm:self-center justify-center rounded-full bg-strawhat-500/15 text-sm font-black text-strawhat-500" aria-hidden="true">
             {props.saga.number}
           </span>
           <div class="min-w-0 flex-1">
@@ -108,7 +108,7 @@ export default function SagaSection(props: { saga: FilteredSaga }) {
           </div>
         </div>
 
-        <div class="flex w-full shrink-0 items-center gap-1 pl-[2.75rem] sm:w-auto sm:flex-col sm:pl-0">
+        <div class="flex w-full shrink-0 items-center gap-1 pl-[3.5rem] sm:w-auto sm:flex-col sm:pl-0">
           <span class="mr-auto text-[11px] font-semibold tabular-nums text-sea-500 sm:hidden dark:text-sea-400">
             {Math.round(prog()?.pct ?? 0)}% · {prog()?.watched ?? 0}/{prog()?.total ?? 0}
           </span>

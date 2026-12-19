@@ -112,13 +112,13 @@ export default function Preferences() {
 
       <Show when={open()}>
         <div class="border-t border-sea-200 dark:border-sea-800">
-          <div class="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-sea-200 px-3 pt-2 dark:border-sea-800" role="tablist" aria-label="Preference groups">
+          <div class="grid grid-cols-3 gap-1 border-b border-sea-200 px-3 pt-2 sm:flex dark:border-sea-800" role="tablist" aria-label="Preference groups">
             <For each={TABS}>
               {(t) => (
                 <button
                   role="tab"
                   aria-selected={tab() === t.id}
-                  class="-mb-px whitespace-nowrap rounded-t-md border-b-2 px-3 py-2 text-xs font-semibold transition-colors"
+                  class="-mb-px whitespace-nowrap rounded-t-md border-b-2 px-2 py-2.5 text-xs font-semibold transition-colors sm:px-3 sm:py-2"
                   classList={{
                     'border-accent-500 text-accent-600 dark:text-accent-300': tab() === t.id,
                     'border-transparent text-sea-500 hover:text-sea-800 dark:text-sea-400 dark:hover:text-sea-100': tab() !== t.id,

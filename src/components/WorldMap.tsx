@@ -7,8 +7,14 @@ import { wasOpen } from '../lib/restore';
 import type { GuideNode } from '../types';
 
 /**
- * A drawn map of the world (not to scale): East Blue, then the Grand Line from Reverse
- * Mountain, across the Red Line into the second half. Each place lists the arcs set there and
+ * A drawn map of the world (not to scale), laid out like the official one: the Red Line runs
+ * north to south and the Grand Line along the equator between the two Calm Belts, with the
+ * four Blues in the corners (North top left, East top right, West bottom left, South bottom
+ * right). The world is a globe, so the map wraps: Mary Geoise (with Fish-Man Island under it)
+ * is in the middle and Reverse Mountain at the right edge. The voyage starts in East Blue,
+ * climbs Reverse Mountain and sails west through Paradise (right half), under the Red Line and
+ * on through the New World (left half). Islands in the New World and East Blue follow the
+ * story's order; their exact spots are not given by the manga. Each place lists the arcs set there and
  * its island grows with how long those arcs are. Drag to move, scroll (Ctrl + scroll on the
  * page) or pinch to zoom. Spoiler-safe hides the places you have not reached yet.
  */
@@ -21,43 +27,50 @@ interface Place {
   route?: boolean;
   /** Label below the pin instead of above. */
   below?: boolean;
+  /** Name to the left of the pin (places at the right edge). */
+  end?: boolean;
   /** In the sky, under the sea, or on the Red Line itself (no island drawn). */
   kind?: 'sky' | 'deep' | 'line';
 }
 
 const PLACES: Place[] = [
-  { name: 'Foosha Village', x: 40, y: 200, arcs: ['romance-dawn-arc'], route: true, below: true },
-  { name: 'Orange Town', x: 55, y: 130, arcs: ['orange-town-arc', 'the-adventures-of-buggy-s-crew-arc'], route: true },
-  { name: 'Syrup Village', x: 100, y: 185, arcs: ['syrup-village-arc'], route: true, below: true },
-  { name: "Gaimon's Island", x: 105, y: 95, arcs: ['gaimon-arc'], route: true },
-  { name: 'Baratie', x: 150, y: 140, arcs: ['baratie-arc'], route: true },
-  { name: 'Arlong Park', x: 170, y: 60, arcs: ['arlong-park-arc'], route: true },
-  { name: 'Loguetown', x: 172, y: 215, arcs: ['loguetown-arc'], route: true, below: true },
-  { name: 'Reverse Mountain', x: 232, y: 270, arcs: ['reverse-mountain-arc'], route: true, below: true },
-  { name: 'Whisky Peak', x: 270, y: 245, arcs: ['whisky-peak-arc'], route: true },
-  { name: 'Little Garden', x: 305, y: 295, arcs: ['little-garden-arc'], route: true, below: true },
-  { name: 'Drum Island', x: 342, y: 245, arcs: ['drum-island-arc'], route: true },
-  { name: 'Alabasta', x: 382, y: 295, arcs: ['alabasta-arc'], route: true, below: true },
-  { name: 'Jaya', x: 418, y: 282, arcs: ['jaya-arc'], route: true, below: true },
-  { name: 'Skypiea', x: 432, y: 165, arcs: ['skypiea-arc'], route: true, kind: 'sky' },
-  { name: 'G-8', x: 466, y: 295, arcs: ['g8-arc'], route: true, below: true },
-  { name: 'Long Ring Long Land', x: 508, y: 250, arcs: ['long-ring-long-land-arc'], route: true },
-  { name: 'Water 7', x: 560, y: 295, arcs: ['water-seven-arc', 'post-enies-lobby-arc'], route: true, below: true },
-  { name: 'Enies Lobby', x: 610, y: 250, arcs: ['enies-lobby-arc'], route: true },
-  { name: 'Thriller Bark', x: 642, y: 295, arcs: ['thriller-bark-arc'], route: true, below: true },
-  { name: 'Sabaody', x: 684, y: 255, arcs: ['sabaody-archipelago-arc', 'return-to-sabaody-arc'], route: true },
-  { name: 'Amazon Lily', x: 622, y: 334, arcs: ['amazon-lily-arc', 'post-war-arc'], route: true, below: true },
-  { name: 'Impel Down', x: 672, y: 372, arcs: ['impel-down-arc'], route: true, kind: 'deep', below: true },
-  { name: 'Marineford', x: 668, y: 185, arcs: ['marineford-arc'], route: true },
-  { name: 'Mary Geoise', x: 720, y: 120, arcs: ['reverie-arc'], kind: 'line' },
-  { name: 'Fish-Man Island', x: 720, y: 345, arcs: ['fish-man-island-arc'], route: true, kind: 'deep', below: true },
-  { name: 'Punk Hazard', x: 775, y: 250, arcs: ['punk-hazard-arc'], route: true },
-  { name: 'Dressrosa', x: 835, y: 295, arcs: ['dressrosa-arc'], route: true, below: true },
-  { name: 'Zou', x: 895, y: 250, arcs: ['zou-arc'], route: true },
-  { name: 'Whole Cake Island', x: 955, y: 295, arcs: ['whole-cake-island-arc'], route: true, below: true },
-  { name: 'Wano', x: 1015, y: 250, arcs: ['wano-country-arc'], route: true },
-  { name: 'Egghead', x: 1075, y: 295, arcs: ['egghead-arc'], route: true, below: true },
-  { name: 'Elbaph', x: 1135, y: 250, arcs: ['elbaph-arc'], route: true },
+  // East Blue (top right), heading for Loguetown by the Calm Belt and Reverse Mountain
+  { name: 'Foosha Village', x: 700, y: 80, arcs: ['romance-dawn-arc'], route: true },
+  { name: 'Orange Town', x: 790, y: 55, arcs: ['orange-town-arc', 'the-adventures-of-buggy-s-crew-arc'], route: true },
+  { name: 'Syrup Village', x: 770, y: 150, arcs: ['syrup-village-arc'], route: true, below: true },
+  { name: "Gaimon's Island", x: 860, y: 100, arcs: ['gaimon-arc'], route: true },
+  { name: 'Baratie', x: 930, y: 170, arcs: ['baratie-arc'], route: true, below: true },
+  { name: 'Arlong Park', x: 1010, y: 85, arcs: ['arlong-park-arc'], route: true },
+  { name: 'Loguetown', x: 1105, y: 185, arcs: ['loguetown-arc'], route: true },
+  { name: 'Reverse Mountain', x: 1186, y: 300, arcs: ['reverse-mountain-arc'], route: true, kind: 'line', end: true },
+  // Paradise: the Grand Line west of Reverse Mountain, up to the Red Line
+  { name: 'Whisky Peak', x: 1130, y: 318, arcs: ['whisky-peak-arc'], route: true, below: true },
+  { name: 'Little Garden', x: 1082, y: 282, arcs: ['little-garden-arc'], route: true },
+  { name: 'Drum Island', x: 1036, y: 318, arcs: ['drum-island-arc'], route: true, below: true },
+  { name: 'Alabasta', x: 988, y: 282, arcs: ['alabasta-arc'], route: true },
+  { name: 'Jaya', x: 942, y: 318, arcs: ['jaya-arc'], route: true, below: true },
+  { name: 'Skypiea', x: 942, y: 236, arcs: ['skypiea-arc'], route: true, kind: 'sky' },
+  { name: 'G-8', x: 900, y: 282, arcs: ['g8-arc'], route: true },
+  { name: 'Long Ring Long Land', x: 856, y: 318, arcs: ['long-ring-long-land-arc'], route: true, below: true },
+  { name: 'Water 7', x: 808, y: 282, arcs: ['water-seven-arc', 'post-enies-lobby-arc'], route: true },
+  { name: 'Enies Lobby', x: 762, y: 318, arcs: ['enies-lobby-arc'], route: true, below: true },
+  { name: 'Thriller Bark', x: 722, y: 296, arcs: ['thriller-bark-arc'], route: true, below: true },
+  { name: 'Sabaody', x: 646, y: 310, arcs: ['sabaody-archipelago-arc', 'return-to-sabaody-arc'], route: true, below: true },
+  { name: 'Marineford', x: 684, y: 252, arcs: ['marineford-arc'], route: true },
+  // The Calm Belt south of Paradise
+  { name: 'Amazon Lily', x: 672, y: 360, arcs: ['amazon-lily-arc', 'post-war-arc'], route: true, below: true },
+  { name: 'Impel Down', x: 742, y: 366, arcs: ['impel-down-arc'], route: true, kind: 'deep', below: true },
+  // The Red Line: Mary Geoise on top, Fish-Man Island 10,000 m below
+  { name: 'Mary Geoise', x: 600, y: 262, arcs: ['reverie-arc'], kind: 'line' },
+  { name: 'Fish-Man Island', x: 600, y: 332, arcs: ['fish-man-island-arc'], route: true, kind: 'deep', below: true },
+  // The New World, sailing on west
+  { name: 'Punk Hazard', x: 548, y: 284, arcs: ['punk-hazard-arc'], route: true },
+  { name: 'Dressrosa', x: 490, y: 318, arcs: ['dressrosa-arc'], route: true, below: true },
+  { name: 'Zou', x: 432, y: 282, arcs: ['zou-arc'], route: true },
+  { name: 'Whole Cake Island', x: 372, y: 318, arcs: ['whole-cake-island-arc'], route: true, below: true },
+  { name: 'Wano', x: 308, y: 282, arcs: ['wano-country-arc'], route: true },
+  { name: 'Egghead', x: 244, y: 318, arcs: ['egghead-arc'], route: true, below: true },
+  { name: 'Elbaph', x: 180, y: 282, arcs: ['elbaph-arc'], route: true },
 ];
 
 const nodeById = new Map<string, GuideNode>();
@@ -68,10 +81,12 @@ flatEpisodes.forEach((f, i) => order.has(f.node.id) || order.set(f.node.id, i));
 const ROUTE = PLACES.filter((p) => p.route).sort((a, b) => (order.get(a.arcs[0]) ?? 0) - (order.get(b.arcs[0]) ?? 0));
 
 const W = 1200;
-const H = 420;
-const GL_TOP = 222; // Grand Line between the Calm Belts
-const GL_BOTTOM = 318;
-const RED_LINES = [204, 720]; // centre of the Red Line at Reverse Mountain and in the middle
+const H = 540;
+const GL_TOP = 262; // Grand Line (the equator) between the Calm Belts
+const GL_BOTTOM = 338;
+const BELT = 36;
+/** The Red Line: in the middle (Mary Geoise) and at both edges (Reverse Mountain; the map wraps). */
+const RED_LINES = [0, 600, 1200];
 const MAX_K = 8;
 
 // ---- Drawing helpers (deterministic, so islands keep their shape) ----
@@ -187,8 +202,8 @@ export default function WorldMap() {
     }
     return d;
   };
-  const fogFrom = () => Math.max(250, ...sailed().map((p) => p.x)) + 45;
-  const reachedNewWorld = () => !prefs.spoilerSafe || sailed().some((p) => p.x > 730);
+  /** Past the Red Line (the New World is the left half). */
+  const reachedNewWorld = () => !prefs.spoilerSafe || sailed().some((p) => p.x < 590);
 
   // ---- View: the visible part of the map (world units) and the size of the box on screen ----
   let box!: HTMLDivElement;
@@ -237,7 +252,7 @@ export default function WorldMap() {
     const s2 = size().w / (W / k);
     go({ x: wx - sx / s2, y: wy - sy / s2, k }, now);
   };
-  const fitAll = (now = false) => go({ x: -20, y: 0, k: 1 }, now);
+  const fitAll = (now = false) => go({ x: 0, y: (H - viewH()) / 2, k: 1 }, now);
   /** Readable start: the whole map on wide screens, zoomed on your place on phones. */
   const home = (now = false) => {
     const fitScale = size().w / W;
@@ -415,7 +430,7 @@ export default function WorldMap() {
           <div
             ref={observe}
             class="map-box relative overflow-hidden"
-            classList={{ 'h-[clamp(300px,42vw,500px)]': !big(), 'flex-1 touch-none': big(), 'cursor-grab': true }}
+            classList={{ 'h-[clamp(300px,45vw,540px)]': !big(), 'flex-1 touch-none': big(), 'cursor-grab': true }}
             onPointerDown={onDown}
             onPointerMove={onMove}
             onPointerUp={onUp}
@@ -436,32 +451,37 @@ export default function WorldMap() {
                 <pattern id="waves" width="40" height="22" patternUnits="userSpaceOnUse">
                   <path d="M2 12 q5 -5 10 0 t10 0" fill="none" class="stroke-accent-600/10 dark:stroke-accent-300/[0.06]" stroke-width="1" />
                 </pattern>
-                <linearGradient id="fog" x1="0" x2="1">
-                  <stop offset="0" stop-color="var(--map-fog)" stop-opacity="0" />
-                  <stop offset="0.1" stop-color="var(--map-fog)" stop-opacity="0.9" />
-                  <stop offset="1" stop-color="var(--map-fog)" stop-opacity="0.97" />
-                </linearGradient>
+                {/* Spoiler-safe fog: everything except the seas around the places you have reached */}
+                <filter id="fog-edge" x="-50%" y="-50%" width="200%" height="200%">
+                  <feGaussianBlur stdDeviation="22" />
+                </filter>
+                <mask id="charted" maskUnits="userSpaceOnUse" x={-W} y={-H} width={W * 3} height={H * 3}>
+                  <rect x={-W} y={-H} width={W * 3} height={H * 3} fill="white" />
+                  <g filter="url(#fog-edge)">
+                    <For each={PLACES.filter(shown)}>{(p) => <circle cx={p.x} cy={p.y} r="72" fill="black" />}</For>
+                  </g>
+                </mask>
               </defs>
 
               {/* Sea, waves, Calm Belts and the Grand Line (drawn past the edges for panning) */}
               <rect x={-W} y={-H} width={W * 3} height={H * 3} class="fill-[#cfe6f2] dark:fill-[#10232e]" />
               <rect x={-W} y={-H} width={W * 3} height={H * 3} fill="url(#waves)" />
-              <rect x="212" y={GL_TOP - 24} width={W * 2} height="24" fill="url(#calm)" />
-              <rect x="212" y={GL_BOTTOM} width={W * 2} height="24" fill="url(#calm)" />
-              <rect x="212" y={GL_TOP} width={W * 2} height={GL_BOTTOM - GL_TOP} class="fill-[#b9dcee] dark:fill-[#15303e]" />
+              <rect x={-W} y={GL_TOP - BELT} width={W * 3} height={BELT} fill="url(#calm)" />
+              <rect x={-W} y={GL_BOTTOM} width={W * 3} height={BELT} fill="url(#calm)" />
+              <rect x={-W} y={GL_TOP} width={W * 3} height={GL_BOTTOM - GL_TOP} class="fill-[#b9dcee] dark:fill-[#15303e]" />
 
               {/* Small islets */}
               <For each={ISLETS}>{(i) => <path d={i.d} class="fill-[#9cc49a] dark:fill-[#2c4a3a]" />}</For>
 
-              {/* Red Line, with the canal over Reverse Mountain */}
+              {/* Red Line (the same line at both edges: the world wraps), with Reverse Mountain's
+                  canal from East Blue up to the summit and down into the Grand Line */}
               <For each={RED_LINES}>
                 {(cx, i) => <path d={redLine(cx, `rl${i()}`)} class="fill-[#b5544c] stroke-[#8e3b35] dark:fill-[#6e2a27] dark:stroke-[#4f1c1a]" stroke-width="1" />}
               </For>
-              <path d={`M${RED_LINES[0] - 24} 270 L${RED_LINES[0] + 24} 270`} stroke-width="5" stroke-linecap="round" class="stroke-[#b9dcee] dark:stroke-[#15303e]" />
-              <path d={`M${RED_LINES[0] - 18} 200 Q${RED_LINES[0]} 262 ${RED_LINES[0]} 270`} fill="none" stroke-width="3.5" class="stroke-[#b9dcee] dark:stroke-[#15303e]" />
+              <path d={`M${W - 30} ${GL_TOP - BELT - 8} Q${W - 2} ${GL_TOP - 10} ${W} 300 Q${W - 6} 304 ${W - 32} 302`} fill="none" stroke-width="3.5" stroke-linecap="round" class="stroke-[#b9dcee] dark:stroke-[#15303e]" />
 
               {/* Compass rose */}
-              <g transform="translate(58 352)" class="pointer-events-none" opacity="0.75">
+              <g transform="translate(1135 470)" class="pointer-events-none" opacity="0.75">
                 <circle r="20" fill="none" stroke-width="1" class="stroke-[#5a8aa3]/60 dark:stroke-[#4d7488]" />
                 <circle r="13" fill="none" stroke-width="0.6" stroke-dasharray="2 2" class="stroke-[#5a8aa3]/50 dark:stroke-[#4d7488]" />
                 <path d="M0 -24 L4 0 L0 24 L-4 0 Z" class="fill-[#5a8aa3]/70 dark:fill-[#4d7488]" />
@@ -472,16 +492,21 @@ export default function WorldMap() {
 
               {/* Sea names */}
               <g font-weight="800" letter-spacing="4" class="fill-[#5a8aa3]/70 dark:fill-[#4d7488]">
-                <text x="20" y="32" font-size="14">EAST BLUE</text>
-                <text x="390" y={GL_TOP - 8} font-size="9" letter-spacing="3">CALM BELT</text>
-                <text x="390" y={GL_BOTTOM + 16} font-size="9" letter-spacing="3">CALM BELT</text>
-                <text x="380" y="405" font-size="14">GRAND LINE</text>
-                <text x={RED_LINES[0] + 4} y="405" font-size="8" letter-spacing="2" transform={`rotate(-90 ${RED_LINES[0] + 4} 405)`} class="fill-white/70">
+                <text x="30" y="34" font-size="14">NORTH BLUE</text>
+                <text x="625" y="34" font-size="14">EAST BLUE</text>
+                <text x="30" y={H - 16} font-size="14">WEST BLUE</text>
+                <text x="625" y={H - 16} font-size="14">SOUTH BLUE</text>
+                <text x="1000" y={GL_TOP - 14} font-size="9" letter-spacing="3">CALM BELT</text>
+                <text x="1000" y={GL_BOTTOM + 23} font-size="9" letter-spacing="3">CALM BELT</text>
+                <text x="830" y={GL_BOTTOM + BELT + 22} font-size="12" letter-spacing="3">GRAND LINE · PARADISE</text>
+                <Show when={reachedNewWorld()}>
+                  <text x="250" y={GL_BOTTOM + BELT + 22} font-size="12" letter-spacing="3">GRAND LINE · NEW WORLD</text>
+                </Show>
+                <text x="604" y="470" font-size="8" letter-spacing="2" transform="rotate(-90 604 470)" class="fill-white/70">
                   RED LINE
                 </text>
-                <Show when={reachedNewWorld()}>
-                  <text x="900" y="405" font-size="14">NEW WORLD</text>
-                </Show>
+              </g>
+              <g>
               </g>
 
               {/* The whole route ahead, faint (spoilers off) */}
@@ -517,12 +542,14 @@ export default function WorldMap() {
               {/* The voyage so far */}
               <path d={path(sailed())} fill="none" stroke-width="2.5" stroke-dasharray="7 5" stroke-linecap="round" vector-effect="non-scaling-stroke" class="map-route stroke-strawhat-500" />
 
-              {/* Fog over what is ahead (spoiler-safe) */}
+              {/* Fog over what you have not reached (spoiler-safe) */}
               <Show when={prefs.spoilerSafe}>
-                <rect x={fogFrom() - 40} y={-H} width={W * 2} height={H * 3} fill="url(#fog)" />
-                <text x={Math.min(W - 140, fogFrom() + 30)} y="175" font-size="14" font-style="italic" class="fill-sea-400 dark:fill-sea-500">
-                  Uncharted waters
-                </text>
+                <rect x={-W} y={-H} width={W * 3} height={H * 3} fill="var(--map-fog)" opacity="0.93" mask="url(#charted)" />
+                <Show when={!reachedNewWorld()}>
+                  <text x="300" y="300" text-anchor="middle" font-size="14" font-style="italic" class="fill-sea-400 dark:fill-sea-500">
+                    Uncharted waters
+                  </text>
+                </Show>
               </Show>
 
               {/* Pins and names */}
@@ -560,9 +587,9 @@ export default function WorldMap() {
                       />
                       <Show when={showLabel(p)}>
                         <text
-                          x={p.x}
+                          x={p.end ? p.x + 8 : p.x}
                           y={p.below ? p.y + Math.max(sizeOf(p) * 0.85, 8) + labelSize() : p.y - Math.max(sizeOf(p) * 0.85, 8) - labelSize() * 0.35}
-                          text-anchor="middle"
+                          text-anchor={p.end ? 'end' : 'middle'}
                           font-size={String(labelSize())}
                           font-weight={card() === p || stateOf(p) === 'here' ? 800 : 650}
                           class="map-label"

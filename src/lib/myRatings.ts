@@ -1,0 +1,86 @@
+import { createMemo } from 'solid-js';
+import { extraCategory, flatEpisodes, type FlatEpisode } from './guide';
+import { minutesOf } from './stats';
+import { trakt } from '../store/trakt';
+import type { GuideNode } from '../types';
+
+export interface ArcScore {
+  node: GuideNode;
+  /** Your rating of the arc: the one you gave its season on Trakt, or your episode average. */
+  rating: number;
+  /** True when you rated the arc itself (not only its episodes). */
+  direct: boolean;
+  /** Episodes of the arc you rated. */
+  count: number;
+}
+
+export interface Tier {
+  label: string;
+  min: number;
+  color: string;
+  arcs: ArcScore[];
+}
+
+const TIERS: Omit<Tier, 'arcs'>[] = [
+  { label: 'S', min: 9, color: '#ff7f7f' },
+  { label: 'A', min: 8, color: '#ffbf7f' },
+  { label: 'B', min: 7, color: '#ffdf7f' },
+  { label: 'C', min: 6, color: '#d8f07a' },
+  { label: 'D', min: 0, color: '#9fd8a8' },
+];
+
+/** Average weighted by runtime, so a long episode counts more than a short one. */
+function weighted(list: FlatEpisode[], rating: (f: FlatEpisode) => number | undefined) {
+  let sum = 0;
+  let min = 0;
+  let count = 0;
+  for (const f of list) {
+    const r = rating(f);
+    if (!r) continue;
+    const m = minutesOf(f);
+    sum += r * m;
+    min += m;
+    count++;
+  }
+  return min ? { avg: sum / min, min, count } : null;
+}
+
+export const myRatings = createMemo(() => {
+  const mine = trakt.myRatings;
+  const own = (f: FlatEpisode) => mine[f.ep.id];
+  // A film listed twice (main and alternative placement) shares one rating: count it once.
+  const seen = new Set<string>();
+  const unique = flatEpisodes.filter((f) => {
+    if (f.group.isAlternative && !own(f)) return false;
+    const key = f.ep.traktEpisode ? `e${f.ep.traktEpisode.trakt}` : f.group.isAlternative ? `t${f.ep.title}` : f.ep.id;
+    const alt = `t${f.ep.title}`;
+    if (seen.has(key) || seen.has(alt)) return false;
+    seen.add(key);
+    seen.add(alt);
+    return true;
+  });
+  const show = weighted(unique, own);
+  // The community rating of the same episodes, to compare with.
+  const community = weighted(unique.filter((f) => own(f)), (f) => f.ep.traktRating ?? undefined);
+
+  const byArc = new Map<string, { node: GuideNode; main: FlatEpisode[]; all: FlatEpisode[] }>();
+  for (const f of flatEpisodes) {
+    if (f.node.type !== 'arc' || f.node.isAlternative) continue;
+    const a = byArc.get(f.node.uid) ?? { node: f.node, main: [], all: [] };
+    a.all.push(f);
+    if (extraCategory(f.group, f.node) == null) a.main.push(f);
+    byArc.set(f.node.uid, a);
+  }
+  const arcs: ArcScore[] = [];
+  for (const { node, main, all } of byArc.values()) {
+    const fromEps = weighted(main, own) ?? weighted(all, own);
+    const season = node.traktSeason?.trakt ? mine[`season:${node.traktSeason.trakt}`] : undefined;
+    if (season) arcs.push({ node, rating: season, direct: true, count: fromEps?.count ?? 0 });
+    else if (fromEps) arcs.push({ node, rating: fromEps.avg, direct: false, count: fromEps.count });
+  }
+  arcs.sort((a, b) => b.rating - a.rating || b.count - a.count);
+  const tiers: Tier[] = TIERS.map((t) => ({ ...t, arcs: [] }));
+  for (const a of arcs) tiers.find((t) => a.rating >= t.min)!.arcs.push(a);
+
+  return { show, community, arcs, tiers: tiers.filter((t) => t.arcs.length) };
+});

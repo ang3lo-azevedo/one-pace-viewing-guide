@@ -120,6 +120,7 @@ export const stats = createMemo(() => {
   let canonTotal = 0;
   let canonMinWatched = 0;
   let canonMinTotal = 0;
+  const canonPlays: Play[] = [];
   const animeSeen = new Set<number>();
   const chaptersSeen = new Set<number>();
   const animeAll = new Set<number>();
@@ -160,6 +161,8 @@ export const stats = createMemo(() => {
       if (done) {
         canonWatched++;
         canonMinWatched += min;
+        const tc = watchedAt(f.ep.id);
+        if (tc) canonPlays.push({ t: tc, min });
         for (const n of numbers(f.ep.anime)) animeSeen.add(n);
         for (const n of numbers(f.ep.chapters)) chaptersSeen.add(n);
       }
@@ -283,6 +286,8 @@ export const stats = createMemo(() => {
     kinds: ['main', ...EXTRA_KINDS.map(([k]) => k)].map((k) => ({ key: k, ...kinds[k] })).filter((k) => k.total > 0),
     // what you watched today, this week and this month (bulk marks left out)
     recent: watchedSince(realPlays(localPlays), now),
+    /** Canon route watched today (for the goal's daily target). */
+    todayCanon: watchedSince(realPlays(canonPlays), now).today,
     // pace and finish estimates (null / empty without recent watching)
     pacePerDay,
     historyPace,

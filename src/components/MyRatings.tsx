@@ -108,7 +108,7 @@ export default function MyRatings() {
                                 onClick={() => goTo(a.node.uid)}
                               >
                                 {a.node.title.replace(/ Arc$/, '')}
-                                <span class="tabular-nums text-[#ed1c24]">{a.direct ? a.rating : a.rating.toFixed(1)}</span>
+                                <span class="tabular-nums text-[#ed1c24]">{a.rating.toFixed(1)}</span>
                               </button>
                             )}
                           </For>

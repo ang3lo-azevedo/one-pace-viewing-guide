@@ -40,7 +40,17 @@ export default function GoalLine() {
   const scope = () => (prefs.goalScope === 'all' ? 'everything in your list' : 'the canon route');
   const left = () => (prefs.goalScope === 'all' ? s().minLeft : s().canonMinLeft);
   const daysLeft = () => (deadline() - now()) / DAY;
-  const need = () => left() / Math.max(daysLeft(), 1 / 24);
+  // Today's target is fixed for the day: what was left at midnight, spread over the days to go
+  // (today included), so watching lowers what is left today instead of the target.
+  const startOfToday = () => {
+    const d = new Date(now());
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  };
+  const watchedToday = () => (prefs.goalScope === 'all' ? s().recent.today.min : s().todayCanon.min);
+  const daysFromToday = () => Math.max(1, Math.round((deadline() - startOfToday()) / DAY));
+  const need = () => (left() + watchedToday()) / daysFromToday();
+  const leftToday = () => Math.max(0, need() - watchedToday());
+  const todayPct = () => (need() > 0 ? Math.min(100, (watchedToday() / need()) * 100) : 100);
   const pace = () => s().pacePerDay;
   const finish = () => (pace() > 0 ? now() + (left() / pace()) * DAY : null);
   const onTrack = () => pace() >= need();
@@ -75,6 +85,27 @@ export default function GoalLine() {
             <span class="text-sea-600 dark:text-sea-300" title={`${fmtSpan(left())} of ${scope()} left`}>
               needs <b>{fmtHours(need())}</b> a day
             </span>
+            <div class="flex w-full flex-wrap items-center gap-x-3 gap-y-1">
+              <span class="text-sea-600 dark:text-sea-300" title={`Today's share of ${scope()}: what was left this morning, spread over the ${daysFromToday()} days to go. Marking many at once (Catch up, an import) is not counted.`}>
+                <span class="text-[11px] font-bold uppercase tracking-widest text-sea-500 dark:text-sea-400">Today</span>{' '}
+                watched <b class="text-sea-800 dark:text-sea-50">{watchedToday() ? fmtHours(watchedToday()) : 'nothing yet'}</b> of{' '}
+                <b class="text-sea-800 dark:text-sea-50">{fmtHours(need())}</b>
+                {' · '}
+                <Show
+                  when={leftToday() > 0.5}
+                  fallback={<b class="text-emerald-600 dark:text-emerald-400">done for today{watchedToday() - need() >= 1 ? `, ${fmtHours(watchedToday() - need())} ahead` : ''}</b>}
+                >
+                  <b class="text-strawhat-600 dark:text-strawhat-500">{fmtHours(leftToday())} to go</b>
+                </Show>
+              </span>
+              <div class="h-1.5 min-w-24 flex-1 overflow-hidden rounded-full bg-sea-200 dark:bg-sea-800">
+                <div
+                  class="h-full rounded-full transition-all duration-500"
+                  classList={{ 'bg-emerald-500': leftToday() <= 0.5, 'bg-accent-500': leftToday() > 0.5 }}
+                  style={{ width: `${todayPct()}%` }}
+                />
+              </div>
+            </div>
             <Show
               when={pace() > 0}
               fallback={<span class="text-sea-500 dark:text-sea-400">Pick a pace above to see if you are on track.</span>}

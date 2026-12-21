@@ -268,6 +268,14 @@ function ContinueWatching() {
     const k = primaryLinkKey(n.ep.links, prefs.streamSource);
     return k ? { url: n.ep.links[k]!, label: LINK_LABEL[k] } : null;
   };
+  // Paused episode: a button for what you pause it for (the special or anime-only scene).
+  const pausedFor = () => {
+    const n = next();
+    const w = n && waitingOn(n.ep.id)[0];
+    if (!w) return null;
+    const k = primaryLinkKey(w.ep.links, prefs.streamSource);
+    return k ? { url: w.ep.links[k]!, label: LINK_LABEL[k], name: shortName(w) } : null;
+  };
   const title = () => {
     const n = next();
     if (!n) return '';
@@ -327,6 +335,19 @@ function ContinueWatching() {
               {(l) => (
                 <a href={l().url} target="_blank" rel="noopener noreferrer" class="btn-watch px-3.5 py-1.5 text-sm">
                   ▶ Watch on {l().label}
+                </a>
+              )}
+            </Show>
+            <Show when={pausedFor()}>
+              {(p) => (
+                <a
+                  href={p().url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="chip border-accent-400 text-xs font-semibold text-accent-700 hover:bg-accent-400/15 dark:text-accent-300"
+                  title={`Open ${p().name} on ${p().label}`}
+                >
+                  ▶ {p().name} on {p().label}
                 </a>
               )}
             </Show>

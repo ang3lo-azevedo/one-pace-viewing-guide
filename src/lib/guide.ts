@@ -133,7 +133,7 @@ for (const saga of guide.sagas)
     for (const group of node.groups)
       for (const ep of group.episodes) {
         if (group.kind === 'netflix') ep.links.netflix ??= NETFLIX_LIVE_ACTION;
-        if ((group.kind === 'original' || group.kind === 'original-continuation') && /^\s*\d/.test(ep.anime ?? ''))
+        if ((group.kind === 'original' || group.kind === 'original-continuation' || (group.kind === 'filler' && !ep.fanEdit && !/^Fun Pace/.test(ep.title))) && /^\s*\d/.test(ep.anime ?? ''))
           ep.links.crunchyroll ??= CRUNCHYROLL_ONE_PIECE;
         if ((ep.traktMovie || group.kind === 'movie') && !ep.fanEdit) ep.links.justwatch ??= justWatch(ep.fullTitle || ep.title);
       }

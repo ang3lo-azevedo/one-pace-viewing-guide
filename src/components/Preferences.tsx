@@ -369,13 +369,13 @@ export default function Preferences() {
                 }}
                 options={[
                   { value: 'off', label: 'No goal' },
-                  ...GOALS.map((g) => ({ value: g.date, label: g.short, title: g.estimated })),
+                  ...GOALS.map((g) => ({ value: g.date, label: g.short, title: g.note })),
                   { value: 'custom', label: 'My own date' },
                 ]}
                 hint="Shows a countdown under Time left, the pace it needs, and whether yours gets you there in time."
               />
               <Show when={prefs.goalDate}>
-                <Setting label="Goal date and name" hint={GOALS.find((g) => g.date === prefs.goalDate)?.estimated}>
+                <Setting label="Goal date and name" hint={GOALS.find((g) => g.date === prefs.goalDate)?.note}>
                   <input
                     type="date"
                     class="rounded-md border border-sea-300 bg-transparent px-2 py-1 text-xs dark:border-sea-600"

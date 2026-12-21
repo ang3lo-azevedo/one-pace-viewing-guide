@@ -10,9 +10,9 @@ export const GOALS = [
     id: 'god-valley',
     name: 'One Piece Film: God Valley',
     short: 'God Valley',
-    // Only "summer 2027" in Japan so far: the manga's 30th anniversary is the best guess.
-    date: '2027-07-22',
-    estimated: 'Out in summer 2027 in Japan. The exact day is not announced yet, so this uses the manga\'s 30th anniversary (Jul 22, 2027); change it under Preferences when it is.',
+    // Announced at Jump Festa 2027 (Dec 20, 2026). No date outside Japan yet.
+    date: '2027-08-06',
+    note: 'Opens in Japan on Aug 6, 2027 (announced at Jump Festa). Dates for other countries are not announced yet; change it under Preferences if yours is later.',
   },
 ] as const;
 
@@ -65,10 +65,10 @@ export default function GoalLine() {
           <span class="text-sea-600 dark:text-sea-300">
             Finish {scope()} before <b class="text-sea-800 dark:text-sea-50">{name()}</b>
           </span>
-          <span class="text-sea-500 dark:text-sea-400" title={preset()?.estimated}>
+          <span class="text-sea-500 dark:text-sea-400" title={preset()?.note}>
             {' '}
             ({fmtDate(deadline())}
-            {preset() ? ', estimated' : ''})
+            {preset() ? ', in Japan' : ''})
           </span>
         </span>
         <Show

@@ -58,9 +58,15 @@ function targetFor(epId: string, list: Row[] = rows()): FocusTarget | null {
   return { epId: hit.ep.id, sagaId: hit.sagaId, nodeUid: hit.nodeUid, groupUids };
 }
 
+/**
+ * Your furthest-watched episode. Alternative placements don't count: a film listed twice
+ * (Strong World at Thriller Bark and after Post-War) is one film on Trakt, so a sync marks both,
+ * and the later copy would put your place ahead of where you are.
+ */
 function lastWatchedIndex(list: Row[]): number {
   let idx = -1;
-  for (let i = 0; i < list.length; i++) if (isWatched(list[i].ep.id)) idx = i;
+  for (let i = 0; i < list.length; i++) if (!list[i].alt && isWatched(list[i].ep.id)) idx = i;
+  if (idx < 0) for (let i = 0; i < list.length; i++) if (isWatched(list[i].ep.id)) idx = i;
   return idx;
 }
 

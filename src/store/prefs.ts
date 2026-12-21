@@ -94,11 +94,17 @@ const DEFAULTS: Prefs = {
   stremioAddon: 'arl',
 };
 
+/** Goal dates of presets that changed (God Valley: estimated Jul 22, announced Aug 6, 2027). */
+const MOVED_GOALS: Record<string, string> = { '2027-07-22': '2027-08-06' };
+/** A preset goal saved with its old date moves to the new one (a date you set yourself has a name and stays). */
+export const migrateGoal = (date: unknown, name: unknown) => (typeof date === 'string' && !name && MOVED_GOALS[date]) || date;
+
 function load(): Prefs {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return { ...DEFAULTS };
     const parsed = JSON.parse(raw);
+    if (parsed.goalDate) parsed.goalDate = migrateGoal(parsed.goalDate, parsed.goalName);
     return { ...DEFAULTS, ...parsed, versions: readVersions(parsed), search: '' }; // never persist search text as active
   } catch {
     return { ...DEFAULTS };

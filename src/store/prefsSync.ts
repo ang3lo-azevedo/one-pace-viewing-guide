@@ -1,7 +1,7 @@
 import { createEffect, createRoot, createSignal, on } from 'solid-js';
 import { saveView } from '../lib/restore';
 import { readVersions } from '../lib/versions';
-import { prefs, setPrefs, type Prefs } from './prefs';
+import { migrateGoal, prefs, setPrefs, type Prefs } from './prefs';
 import { isConnected, traktFetch } from './trakt';
 
 /**
@@ -58,6 +58,7 @@ function clean(remote: Record<string, unknown>): Synced {
     if (LOCAL_ONLY.has(k as keyof Prefs) || !(k in prefs)) continue;
     const cur = (prefs as unknown as Record<string, unknown>)[k];
     if (k === 'versions') out[k] = readVersions({ versions: v });
+    else if (k === 'goalDate') out[k] = migrateGoal(v, remote.goalName);
     else if (cur === null || v === null || typeof cur === typeof v) out[k] = v;
   }
   return out as Synced;

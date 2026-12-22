@@ -34,6 +34,7 @@ function matchesSearch(ep: Episode, q: string): boolean {
  * what is listed and every completion percentage.
  */
 export function groupIncluded(group: Group, node: GuideNode): boolean {
+  if (group.skipped) return false;
   const cat = extraCategory(group, node);
   if (cat === null) return true;
   if (prefs.canonOnly) return false;

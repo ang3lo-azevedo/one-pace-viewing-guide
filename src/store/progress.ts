@@ -2,9 +2,9 @@ import { createStore, produce } from 'solid-js/store';
 import { createEffect, createRoot } from 'solid-js';
 import { guide } from '../lib/guide';
 
-/** Renamed episode ids (old -> new), so saved progress survives id changes. */
-const ALIASES: Record<string, string> = (guide.meta as { idAliases?: Record<string, string> }).idAliases ?? {};
-const migrate = (id: string) => ALIASES[id] ?? id;
+/** Renamed episode ids (old -> new, or several when an entry was split), so saved progress survives id changes. */
+const ALIASES = (guide.meta as { idAliases?: Record<string, string | string[]> }).idAliases ?? {};
+const migrate = (id: string): string[] => [ALIASES[id] ?? id].flat();
 
 const KEY = 'op-progress-v1';
 
@@ -20,10 +20,10 @@ function load(): WatchedMap {
     const raw = localStorage.getItem(KEY);
     if (!raw) return {};
     const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) return Object.fromEntries(parsed.map((id: string) => [migrate(id), UNKNOWN])); // legacy
+    if (Array.isArray(parsed)) return Object.fromEntries(parsed.flatMap((id: string) => migrate(id).map((to) => [to, UNKNOWN]))); // legacy
     const map = (parsed && typeof parsed === 'object' && parsed.watched) || parsed || {};
     return Object.fromEntries(
-      Object.entries(map).map(([id, v]) => [migrate(id), typeof v === 'number' && v > UNKNOWN ? v : UNKNOWN]),
+      Object.entries(map).flatMap(([id, v]) => migrate(id).map((to) => [to, typeof v === 'number' && v > UNKNOWN ? v : UNKNOWN])),
     );
   } catch {
     return {};
@@ -143,7 +143,7 @@ export function importJSON(text: string, merge = false): number {
       for (const id of ids) {
         if (typeof id !== 'string') continue;
         const t = times[id];
-        s.watched[migrate(id)] = typeof t === 'number' && t > UNKNOWN ? t : (s.watched[migrate(id)] ?? UNKNOWN);
+        for (const to of migrate(id)) s.watched[to] = typeof t === 'number' && t > UNKNOWN ? t : (s.watched[to] ?? UNKNOWN);
       }
     }),
   );

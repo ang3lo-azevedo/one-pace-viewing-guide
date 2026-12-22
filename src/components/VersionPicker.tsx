@@ -58,11 +58,11 @@ export default function VersionPicker(props: { node: { uid: string } }) {
         const set = versionSet.get(key)!;
         return (
           <InlineChoice<string>
-            label={key === 'strongworld' || key === 'monsters' ? `Watch ${set.label}` : 'Watching'}
+            label={set.optional ? set.label : key === 'strongworld' || key === 'monsters' ? `Watch ${set.label}` : 'Watching'}
             value={prefs.versions[key]}
             onPick={(v) => setVersion(key, v)}
             options={set.options}
-            hint={set.placement || prefs.versions[key] === 'both' ? 'Also in Preferences.' : 'Also in Preferences. The other version stays as an alternative.'}
+            hint={set.placement || set.optional || prefs.versions[key] === 'both' ? 'Also in Preferences.' : 'Also in Preferences. The other version stays as an alternative.'}
           />
         );
       }}

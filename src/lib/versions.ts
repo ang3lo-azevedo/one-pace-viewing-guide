@@ -15,6 +15,8 @@ export interface VersionSet {
   filler?: boolean;
   /** Not two versions of a section but where one is placed (applied in guide.ts). */
   placement?: boolean;
+  /** Optional content you watch or skip: "skip" hides the section and its pause (applied in guide.ts). */
+  optional?: boolean;
   hint?: string;
 }
 
@@ -98,6 +100,26 @@ export const VERSION_SETS: VersionSet[] = [
     options: [
       { value: 'thriller-bark', label: 'After Thriller Bark', title: 'Episode 0, then the film' },
       { value: 'post-war', label: 'After Post-War', title: 'Episode 0, then the film' },
+    ],
+  },
+  {
+    key: 'scene491',
+    label: 'Episode 491 scene',
+    default: 'watch',
+    optional: true,
+    options: [
+      { value: 'watch', label: 'Watch', title: 'Pause Post-War 01 at 22:33 for a one-minute anime-only scene' },
+      { value: 'skip', label: 'Skip', title: 'Hide it and play Post-War 01 straight through' },
+    ],
+  },
+  {
+    key: 'asl',
+    label: 'ASL childhood filler',
+    default: 'watch',
+    optional: true,
+    options: [
+      { value: 'watch', label: 'Watch', title: 'Pause Post-War 03 at 19:53 for episodes 497, 498 and 499' },
+      { value: 'skip', label: 'Skip', title: 'Hide the three episodes and play Post-War 03 straight through' },
     ],
   },
 ];

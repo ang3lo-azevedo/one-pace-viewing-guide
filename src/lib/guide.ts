@@ -92,6 +92,17 @@ if (versionChoice.monsters === 'after')
         for (const g of node.groups) for (const ep of g.episodes) if (ep.id === anchor) ep.notes = (ep.notes ?? []).filter((n) => !/^Pause at/i.test(n));
       }
 
+// Optional sections you skip (the Episode 491 scene, the ASL filler): hidden, and the episode
+// they interrupt has no pause.
+for (const saga of guide.sagas)
+  for (const node of saga.nodes)
+    for (const group of node.groups) {
+      if (!group.setting || !versionSet.get(group.setting)?.optional || versionChoice[group.setting] !== 'skip') continue;
+      group.skipped = true;
+      for (const g of node.groups)
+        for (const ep of g.episodes) if (ep.id === group.afterEpisode) ep.notes = (ep.notes ?? []).filter((n) => !/^Pause at/i.test(n));
+    }
+
 // Official streaming links, where there is one: Netflix for the Live Action (its show page;
 // Netflix has no public per-episode links), Crunchyroll for the original anime (a search, its
 // pages have opaque ids), and a JustWatch search for films and specials (which services have

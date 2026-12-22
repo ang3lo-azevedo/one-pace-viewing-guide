@@ -38,7 +38,12 @@
     "idAliases": {
       "upcoming-theatrical-movies:one-piece-film-god-valley-summer-2027-commemorating-the-30th-anniversary-of-the-one-piece-manga-1997-2027-the-film-centers-on-the-legendary-god-valley-incident-chronicling-the-clash-involving-gol-d-roger-monkey-d-garp-and-the-rocks-pirates-led-by-rocks-d-xebec": "upcoming-theatrical-movies:god-valley-2027",
       "upcoming-theatrical-movies:one-piece-film-baad-2029-commemorating-the-30th-anniversary-of-the-television-anime-series-1999-2029": "upcoming-theatrical-movies:baad-2029",
-      "original-anime-continuation-egghead-elbaph-eps-1131:elbaph-arc": "original-anime-elbaph:/detail/series/tt0388629/tt0388629%3A23%3A1"
+      "original-anime-continuation-egghead-elbaph-eps-1131:elbaph-arc": "original-anime-elbaph:/detail/series/tt0388629/tt0388629%3A23%3A1",
+      "filler:episodes-497-499-asl-childhood-filler": [
+        "filler:episode-497-asl-childhood",
+        "filler:episode-498-asl-childhood",
+        "filler:episode-499-asl-childhood"
+      ]
     },
     "animeRuntimes": {
       "1": 25,
@@ -16765,7 +16770,7 @@
                   "canon": true,
                   "id": "one-pace:post-war-03",
                   "notes": [
-                    "Pause at 19:53 for the ASL childhood filler below, then finish this episode. Optional: skip it unless you want more time with the brothers."
+                    "Pause at 19:53 for the ASL childhood filler below (3 episodes), then finish this episode. Optional: skip it unless you want more time with the brothers."
                   ],
                   "traktEpisode": {
                     "season": 27,
@@ -16994,30 +16999,32 @@
                   "traktVotes": 162,
                   "traktRatingFrom": "anime"
                 }
-              ]
+              ],
+              "setting": "scene491"
             },
             {
               "id": "filler-asl",
-              "label": "Filler: ASL childhood",
+              "label": "Filler: ASL childhood (Episodes 497–499)",
               "kind": "filler",
               "canonPath": false,
               "isAlternative": false,
               "defaultOpen": true,
               "rating": null,
-              "notes": [],
+              "notes": [
+                "More of the brothers’ childhood, slower and with nothing new for the story (Skippable to save time). Safe to watch up to Episode 500 at 07:37."
+              ],
               "afterEpisode": "one-pace:post-war-03",
               "episodes": [
                 {
-                  "title": "Episodes 497–499: ASL childhood filler",
-                  "fullTitle": "Episodes 497–499: ASL childhood filler",
-                  "rating": 7.6,
+                  "title": "Episode 497 - Leaving the Dadan Family!? The Secret Base is Complete!",
+                  "fullTitle": "Leaving the Dadan Family!? The Secret Base is Complete!",
+                  "rating": 7.8,
                   "tierColor": "#F4D03F",
                   "pace": null,
                   "paceNumber": null,
-                  "anime": "497–499",
+                  "anime": "497",
                   "chapters": null,
-                  "meta": "Anime 497–499 • Filler",
-                  "description": "More of the brothers’ childhood, slower and with nothing new for the story (Skippable to save time). Safe to watch up to Episode 500 at 07:37.",
+                  "meta": "Anime 497 • Filler",
                   "links": {
                     "onepace": null,
                     "stremio": "https://web.stremio.com/#/detail/series/tt0388629/tt0388629%3A14%3A16",
@@ -17028,19 +17035,81 @@
                     "other": null
                   },
                   "canon": false,
-                  "id": "filler:episodes-497-499-asl-childhood-filler",
+                  "id": "filler:episode-497-asl-childhood",
                   "nonCanon": true,
+                  "runtime": 24,
+                  "runtimeSource": "anime",
                   "traktAnime": [
                     [
                       13,
                       497,
                       856706
-                    ],
+                    ]
+                  ],
+                  "traktRating": 7.8,
+                  "traktVotes": 157,
+                  "traktRatingFrom": "anime"
+                },
+                {
+                  "title": "Episode 498 - Luffy Becoming an Apprentice?! A Man Who Fought Against the King of the Pirates!",
+                  "fullTitle": "Luffy Becoming an Apprentice?! A Man Who Fought Against the King of the Pirates!",
+                  "rating": 7.4,
+                  "tierColor": "#F4D03F",
+                  "pace": null,
+                  "paceNumber": null,
+                  "anime": "498",
+                  "chapters": null,
+                  "meta": "Anime 498 • Filler",
+                  "links": {
+                    "onepace": null,
+                    "stremio": "https://web.stremio.com/#/detail/series/tt0388629/tt0388629%3A14%3A17",
+                    "netflix": null,
+                    "mega": null,
+                    "drive": null,
+                    "nyaa": null,
+                    "other": null
+                  },
+                  "canon": false,
+                  "id": "filler:episode-498-asl-childhood",
+                  "nonCanon": true,
+                  "runtime": 24,
+                  "runtimeSource": "anime",
+                  "traktAnime": [
                     [
                       13,
                       498,
                       856707
-                    ],
+                    ]
+                  ],
+                  "traktRating": 7.6,
+                  "traktVotes": 152,
+                  "traktRatingFrom": "anime"
+                },
+                {
+                  "title": "Episode 499 - The Battle Against the Big Tiger! Who Will Be the Captain?!",
+                  "fullTitle": "The Battle Against the Big Tiger! Who Will Be the Captain?!",
+                  "rating": 7.4,
+                  "tierColor": "#F4D03F",
+                  "pace": null,
+                  "paceNumber": null,
+                  "anime": "499",
+                  "chapters": null,
+                  "meta": "Anime 499 • Filler",
+                  "links": {
+                    "onepace": null,
+                    "stremio": "https://web.stremio.com/#/detail/series/tt0388629/tt0388629%3A14%3A18",
+                    "netflix": null,
+                    "mega": null,
+                    "drive": null,
+                    "nyaa": null,
+                    "other": null
+                  },
+                  "canon": false,
+                  "id": "filler:episode-499-asl-childhood",
+                  "nonCanon": true,
+                  "runtime": 24,
+                  "runtimeSource": "anime",
+                  "traktAnime": [
                     [
                       13,
                       499,
@@ -17048,12 +17117,11 @@
                     ]
                   ],
                   "traktRating": 7.6,
-                  "traktVotes": 443,
-                  "traktRatingFrom": "anime",
-                  "runtime": 72,
-                  "runtimeSource": "anime"
+                  "traktVotes": 149,
+                  "traktRatingFrom": "anime"
                 }
-              ]
+              ],
+              "setting": "asl"
             },
             {
               "id": "filler",

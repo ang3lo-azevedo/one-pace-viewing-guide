@@ -112,6 +112,8 @@ export interface Group {
   version?: string;
   /** A placement preference that moves this section (e.g. "monsters"), see versions.ts. */
   setting?: string;
+  /** Optional section you chose to skip (set at load, see VersionSet.optional). */
+  skipped?: boolean;
   /** Unique key assigned at load ("saga.node.group" indices). */
   uid: string;
 }

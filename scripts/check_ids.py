@@ -8,7 +8,7 @@ Runs at the start of every build and fails it if:
     everyone's progress).
 
 To rename an id on purpose, add {"old-id": "new-id"} to meta.idAliases (the site migrates
-saved progress through it), then refresh the lock:
+saved progress through it; a list of new ids when one entry was split), then refresh the lock:
 
     python3 -I scripts/check_ids.py --update
 """
@@ -42,7 +42,8 @@ def main():
     missing = []
     for old in sorted(locked - current):
         new = aliases.get(old)
-        if new not in current:
+        targets = new if isinstance(new, list) else [new]
+        if not targets or any(t not in current for t in targets):
             missing.append(old)
     if missing:
         sys.exit(

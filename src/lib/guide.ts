@@ -76,6 +76,13 @@ if (versionChoice.adventures === 'both')
             'Watch this after the original episodes: what One Pace keeps is what the manga\'s cover stories show, the rest was added by the anime.',
           ];
 
+/** Choices shown on the episode their section comes after (Monsters, the ASL filler): episode id -> section. */
+export const choiceAt = new Map<string, { key: string; group: Group; node: GuideNode }>();
+for (const saga of guide.sagas)
+  for (const node of saga.nodes)
+    for (const group of node.groups)
+      if (group.setting && group.afterEpisode) choiceAt.set(group.afterEpisode, { key: group.setting, group, node });
+
 // Monsters after Thriller Bark: no longer inside episode 13, so no pause, nothing skipped,
 // and the "pause here" / "skip the last minute" notes go.
 if (versionChoice.monsters === 'after')

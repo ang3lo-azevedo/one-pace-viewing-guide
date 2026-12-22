@@ -12,9 +12,9 @@ import { formatBerry } from '../lib/bounties';
 import { nextUp, revealEpisode } from '../lib/focus';
 import { LINK_LABEL, primaryLinkKey } from '../lib/links';
 import { flatById, splitTitle } from '../lib/guide';
-import { pauseNote, shortName, waitingOn } from '../lib/pause';
+import { firstPartDone, hasPause, insideOf, pauseNote, pauseTime, waitingOn } from '../lib/pause';
 import { inlineMd } from '../lib/format';
-import { setWatched } from '../store/progress';
+import { isWatched, setHalf, setWatched } from '../store/progress';
 import { isConnected, rateEpisode, trakt } from '../store/trakt';
 import { RATING_WORDS } from './EpisodeRow';
 import { prefs, setPrefs } from '../store/prefs';
@@ -268,13 +268,18 @@ function ContinueWatching() {
     const k = primaryLinkKey(n.ep.links, prefs.streamSource);
     return k ? { url: n.ep.links[k]!, label: LINK_LABEL[k] } : null;
   };
-  // Paused episode: a button for what you pause it for (the special or anime-only scene).
-  const pausedFor = () => {
+  /** Up to the pause: checking it moves on to what you pause for (the special or filler). */
+  const firstPart = () => {
     const n = next();
-    const w = n && waitingOn(n.ep.id)[0];
-    if (!w) return null;
-    const k = primaryLinkKey(w.ep.links, prefs.streamSource);
-    return k ? { url: w.ep.links[k]!, label: LINK_LABEL[k], name: shortName(w) } : null;
+    return !!n && waitingOn(n.ep.id).length > 0 && !firstPartDone(n.ep.id);
+  };
+  /** Where you are around a pause: inside one, or back to finish the episode. */
+  const pauseHint = () => {
+    const n = next();
+    if (!n) return null;
+    const anchor = insideOf(n.ep.id);
+    if (anchor && !isWatched(anchor.ep.id)) return `${splitTitle(anchor.ep.title).label} is paused at ${pauseTime(anchor.ep.id)}, finish it after this.`;
+    return hasPause(n.ep.id) && !firstPart() ? `Resume from ${pauseTime(n.ep.id)}.` : null;
   };
   const title = () => {
     const n = next();
@@ -323,7 +328,10 @@ function ContinueWatching() {
             <Show when={n().ep.description}>
               <p class="mt-1 text-xs leading-relaxed text-sea-600 dark:text-sea-300" innerHTML={inlineMd(n().ep.description!)} />
             </Show>
-            <Show when={waitingOn(n().ep.id).length > 0 ? pauseNote(flatById.get(n().ep.id)!) : null}>
+            <Show when={pauseHint()}>
+              {(hint) => <div class="mt-1 text-xs font-semibold text-accent-700 dark:text-accent-300">{hint()}</div>}
+            </Show>
+            <Show when={firstPart() ? pauseNote(flatById.get(n().ep.id)!) : null}>
               {(note) => <div class="mt-1 text-xs font-semibold text-accent-700 dark:text-accent-300" innerHTML={'⏸ ' + inlineMd(note())} />}
             </Show>
             <For each={(n().ep.notes ?? []).filter((t) => !/^Pause at/i.test(t))}>
@@ -338,31 +346,18 @@ function ContinueWatching() {
                 </a>
               )}
             </Show>
-            <Show when={pausedFor()}>
-              {(p) => (
-                <a
-                  href={p().url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="chip border-accent-400 text-xs font-semibold text-accent-700 hover:bg-accent-400/15 dark:text-accent-300"
-                  title={`Open ${p().name} on ${p().label}`}
-                >
-                  ▶ {p().name} on {p().label}
-                </a>
-              )}
-            </Show>
             <button
               class="chip border-sea-300 text-xs font-semibold text-sea-600 hover:border-accent-400 hover:text-accent-500 dark:border-sea-600 dark:text-sea-200"
               onClick={() => {
-                // Paused episode: mark the special in between first, the episode itself after.
-                const ep = waitingOn(n().ep.id)[0]?.ep ?? n().ep;
+                if (firstPart()) return setHalf(n().ep.id, true);
+                const ep = n().ep;
                 setWatched(ep.id, true);
                 if (prefs.askRate && isConnected() && trakt.mapped[ep.id] && !trakt.myRatings[ep.id])
                   setJustWatched({ id: ep.id, title: prefs.spoilerSafe ? splitTitle(ep.title).label : ep.title });
               }}
-              title={waitingOn(n().ep.id).length ? 'You finish this episode after the special: mark the special first' : 'Mark this episode watched and move on to the next one'}
+              title={firstPart() ? 'Mark the first part watched and move on to what you pause it for' : 'Mark this episode watched and move on to the next one'}
             >
-              ✓ {waitingOn(n().ep.id).length ? `Mark ${shortName(waitingOn(n().ep.id)[0])} watched` : 'Mark watched'}
+              ✓ {firstPart() ? `Watched up to ${pauseTime(n().ep.id)}` : 'Mark watched'}
             </button>
             <button
               class="chip border-sea-300 text-xs font-semibold text-sea-600 hover:border-accent-400 hover:text-accent-500 dark:border-sea-600 dark:text-sea-200"

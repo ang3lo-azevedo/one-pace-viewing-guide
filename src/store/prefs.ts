@@ -166,10 +166,10 @@ export function setStremioAddon(value: StremioAddon) {
   location.reload();
 }
 
-export function setVersion(key: string, value: string) {
+export function setVersion(key: string, value: string, alsoOpen: string[] = []) {
   if (prefs.versions[key] === value) return;
   setPrefs('versions', key, value);
-  saveView();
+  saveView(alsoOpen);
   try {
     localStorage.setItem(KEY, JSON.stringify({ ...prefs, versions: { ...prefs.versions, [key]: value } }));
   } catch {

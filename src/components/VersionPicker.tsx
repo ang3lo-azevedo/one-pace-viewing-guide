@@ -1,5 +1,6 @@
 import { For, Show } from 'solid-js';
-import { guide } from '../lib/guide';
+import { choiceAt, guide } from '../lib/guide';
+import { typeIncluded } from '../lib/filter';
 import { prefs, setPrefs, setVersion, type Prefs } from '../store/prefs';
 import { versionSet } from '../lib/versions';
 
@@ -45,7 +46,8 @@ for (const s of guide.sagas)
   for (const n of s.nodes) {
     const keys = new Set([
       ...[n.version, ...n.groups.map((g) => g.version)].filter(Boolean).map((v) => v!.split(':')[0]),
-      ...n.groups.map((g) => g.setting).filter((v): v is string => !!v),
+      // Watch / Skip choices show on the episode instead (EpisodeChoice).
+      ...n.groups.map((g) => g.setting).filter((v): v is string => !!v && !versionSet.get(v)?.optional),
     ]);
     if (keys.size) versionsByUid.set(n.uid, [...keys]);
   }
@@ -58,15 +60,35 @@ export default function VersionPicker(props: { node: { uid: string } }) {
         const set = versionSet.get(key)!;
         return (
           <InlineChoice<string>
-            label={set.optional ? set.label : key === 'strongworld' || key === 'monsters' ? `Watch ${set.label}` : 'Watching'}
+            label={key === 'strongworld' || key === 'monsters' ? `Watch ${set.label}` : 'Watching'}
             value={prefs.versions[key]}
             onPick={(v) => setVersion(key, v)}
             options={set.options}
-            hint={set.placement || set.optional || prefs.versions[key] === 'both' ? 'Also in Preferences.' : 'Also in Preferences. The other version stays as an alternative.'}
+            hint={set.placement || prefs.versions[key] === 'both' ? 'Also in Preferences.' : 'Also in Preferences. The other version stays as an alternative.'}
           />
         );
       }}
     </For>
+  );
+}
+
+/** The choice for the extra that comes right after an episode (watch or skip the ASL filler, where to watch Monsters). */
+export function EpisodeChoice(props: { epId: string }) {
+  const at = () => {
+    const c = choiceAt.get(props.epId);
+    return c && !(prefs.hideNonCanon && c.group.episodes.every((e) => e.nonCanon)) && typeIncluded(c.group, c.node) ? c : null;
+  };
+  return (
+    <Show when={at()}>
+      {(c) => {
+        const set = versionSet.get(c().key)!;
+        return (
+          <div class="mt-1.5 w-fit max-w-full">
+            <InlineChoice<string> label={set.label} value={prefs.versions[set.key]} onPick={(v) => setVersion(set.key, v, [`group:${c().group.uid}`])} options={set.options} />
+          </div>
+        );
+      }}
+    </Show>
   );
 }
 

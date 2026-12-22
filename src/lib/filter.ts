@@ -34,7 +34,11 @@ function matchesSearch(ep: Episode, q: string): boolean {
  * what is listed and every completion percentage.
  */
 export function groupIncluded(group: Group, node: GuideNode): boolean {
-  if (group.skipped) return false;
+  return !group.skipped && typeIncluded(group, node);
+}
+
+/** The same, for a section you skip: whether its type is shown at all. */
+export function typeIncluded(group: Group, node: GuideNode): boolean {
   const cat = extraCategory(group, node);
   if (cat === null) return true;
   if (prefs.canonOnly) return false;

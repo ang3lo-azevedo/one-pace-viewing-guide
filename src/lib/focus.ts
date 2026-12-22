@@ -1,4 +1,4 @@
-import { waitingOn } from './pause';
+import { firstPartDone, waitingOn } from './pause';
 import { createMemo, createRoot, createSignal } from 'solid-js';
 import { visibleSagas } from './filter';
 import { isWatched } from '../store/progress';
@@ -81,8 +81,13 @@ function nextRow(list: Row[]): Row | null {
     const anchor = list.find((r) => r.ep.id === last.anchorOf);
     if (anchor && todo(anchor) && !waitingOn(anchor.ep.id).length) return anchor;
   }
-  for (let i = start; i < list.length; i++) if (todo(list[i])) return list[i];
-  for (let i = 0; i < start; i++) if (todo(list[i])) return list[i];
+  // First part of a paused episode watched: next is what you paused it for.
+  const step = (r: Row) => {
+    const w = firstPartDone(r.ep.id) ? waitingOn(r.ep.id)[0] : undefined;
+    return (w && list.find((x) => x.ep.id === w.ep.id)) ?? r;
+  };
+  for (let i = start; i < list.length; i++) if (todo(list[i])) return step(list[i]);
+  for (let i = 0; i < start; i++) if (todo(list[i])) return step(list[i]);
   return null;
 }
 

@@ -1,6 +1,6 @@
 import { For, Show, createSignal, createEffect } from 'solid-js';
 import { onlyIncluded, type FilteredGroup } from '../lib/filter';
-import { extraCategory, flatEpisodes, kindColor, kindLabel } from '../lib/guide';
+import { extraCategory, flatEpisodes, kindColor, kindLabel, splitTitle } from '../lib/guide';
 import { fmtDuration, parentsOf, sharePartOf, stats, watchedPart } from '../lib/stats';
 import { isWatched } from '../store/progress';
 import { confirmBulk } from '../lib/confirm';
@@ -11,6 +11,7 @@ import { LiveActionPicker } from './VersionPicker';
 import type { FilteredNode } from '../lib/filter';
 import type { Group, GuideNode } from '../types';
 import { notNeeded } from '../lib/alternatives';
+import { lockedBy, pauseTime } from '../lib/pause';
 import { focusTarget, reveal } from '../lib/focus';
 import { wasOpen } from '../lib/restore';
 import { extraInfoText, inlineMd } from '../lib/format';
@@ -47,6 +48,9 @@ export default function GroupBlock(props: {
   const ids = () => onlyIncluded(flatEpisodes.filter((f) => f.group.uid === props.group.uid).map((f) => f.ep.id));
   const allWatched = () => ids().length > 0 && ids().every((id) => isWatched(id));
   const seen = () => watchedPart(ids(), allWatched());
+  /** Watched inside an episode whose first part you have not watched yet. */
+  const locked = () => props.group.episodes.map((e) => lockedBy(e.id)).find(Boolean) ?? null;
+  const lockText = () => `Unlocks once you check part 1 of ${splitTitle(locked()!.ep.title).label} (up to ${pauseTime(locked()!.ep.id)}).`;
 
   return (
     <div
@@ -61,7 +65,7 @@ export default function GroupBlock(props: {
     >
       <Show when={!props.bare}>
       <div class="flex items-center gap-2 px-3 py-2">
-        <button class="flex min-w-0 flex-1 items-center gap-2 text-left" data-toggle onClick={() => setOpen(!open())} aria-expanded={open()}>
+        <button class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-left sm:flex-nowrap" data-toggle onClick={() => setOpen(!open())} aria-expanded={open()}>
           <span class="text-xs transition-transform" classList={{ 'rotate-90': open() }} aria-hidden="true">
             ▶
           </span>
@@ -71,7 +75,7 @@ export default function GroupBlock(props: {
           >
             {kindLabel(props.group.kind)}
           </span>
-          <span class="truncate text-sm font-bold">{props.group.label}</span>
+          <span class="min-w-0 text-sm font-bold sm:truncate">{props.group.label}</span>
           <Tags extra={isExtra()} nonCanon={!props.nodeNonCanon && allNonCanon()} />
           <Show when={props.group.episodes.length > 1}>
             <SectionTrakt what="section" episodeIds={ids()} />
@@ -115,9 +119,10 @@ export default function GroupBlock(props: {
           {prog()?.watched ?? 0}/{prog()?.total ?? 0}
         </span>
         <button
-          class="chip shrink-0 border-sea-300 text-[11px] text-sea-500 hover:border-strawhat-500 hover:text-strawhat-500 dark:border-sea-600 dark:text-sea-300"
+          class="chip shrink-0 border-sea-300 text-[11px] text-sea-500 enabled:hover:border-strawhat-500 enabled:hover:text-strawhat-500 disabled:cursor-not-allowed disabled:opacity-40 dark:border-sea-600 dark:text-sea-300"
+          disabled={!!locked()}
           onClick={() => confirmBulk(ids(), !allWatched(), `in "${props.group.label}"`)}
-          title={allWatched() ? 'Unmark all in this section' : 'Mark all in this section watched'}
+          title={locked() ? lockText() : allWatched() ? 'Unmark all in this section' : 'Mark all in this section watched'}
         >
           {allWatched() ? 'Clear' : 'Mark all'}
         </button>
@@ -126,6 +131,9 @@ export default function GroupBlock(props: {
 
       <Show when={open()}>
         <div classList={{ 'border-t border-sea-200 px-1.5 pb-1.5 pt-1 dark:border-sea-800/70': !props.bare }}>
+          <Show when={locked()}>
+            <p class="mx-2 mb-1 mt-1 text-xs font-semibold text-sea-500 dark:text-sea-400">{lockText()}</p>
+          </Show>
           <Show when={props.group.kind === 'netflix' && props.node?.type !== 'liveaction'}>
             <div class="mx-2 mb-1.5 mt-1">
               <LiveActionPicker />

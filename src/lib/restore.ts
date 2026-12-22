@@ -29,9 +29,9 @@ export function wasOpen(key: string): boolean | null {
   return openKeys ? openKeys.has(key) : null;
 }
 
-/** Save what is open (elements marked data-open-key) and the scroll position. */
-export function saveView() {
-  const open = [...document.querySelectorAll<HTMLElement>('[data-open-key]')].map((el) => el.dataset.openKey!);
+/** Save what is open (elements marked data-open-key, plus `also`) and the scroll position. */
+export function saveView(also: string[] = []) {
+  const open = [...[...document.querySelectorAll<HTMLElement>('[data-open-key]')].map((el) => el.dataset.openKey!), ...also];
   try {
     sessionStorage.setItem(KEY, JSON.stringify({ open, y: window.scrollY }));
   } catch {

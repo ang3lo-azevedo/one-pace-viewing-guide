@@ -4,18 +4,19 @@ import { fmtDate, fmtDuration, minutesForKind, sharePart, stats, watchedOnPart }
 import { isDone, notNeeded } from '../lib/alternatives';
 import { episodeInfo } from '../lib/format';
 import type { Episode } from '../types';
-import { isWatched, toggle } from '../store/progress';
+import { isWatched, setHalf, toggle } from '../store/progress';
 import { prefs } from '../store/prefs';
 import { LINK_LABEL, LINK_ORDER, primaryLinkKey } from '../lib/links';
 import { isConnected, rateEpisode, trakt } from '../store/trakt';
 import { splitTitle } from '../lib/guide';
-import { shortName, waitingOn } from '../lib/pause';
+import { firstPartDone, firstPartFixed, hasPause, lockedBy, pauseTime, shortName, waitingOn } from '../lib/pause';
 import { NonCanonTag } from './Tags';
 import { inlineMd } from '../lib/format';
 import RatingBadge from './RatingBadge';
 import TraktBadge from './TraktBadge';
 import { starHref, starTitle } from '../lib/ratingLinks';
 import Tooltip from './Tooltip';
+import { EpisodeChoice } from './VersionPicker';
 
 const SOURCE_NAME: Record<string, string> = {
   onepace: 'onepace.net',
@@ -73,38 +74,51 @@ export default function EpisodeRow(props: { ep: Episode; kind?: string; showNonC
   // Covered by watching the alternative version instead, or an alternative you no longer need.
   const viaAlternative = () => !watched() && isDone(props.ep.id);
   const skippable = () => !watched() && notNeeded(props.ep.id);
+  /** The paused episode to start first, while this one is still locked. */
+  const locked = () => lockedBy(props.ep.id);
+  // The pause note only applies when you watch what it pauses for.
+  const notes = () => (props.ep.notes ?? []).filter((n) => !/^Pause at/i.test(n) || hasPause(props.ep.id));
+  const mark = () => {
+    const had = watched();
+    toggle(props.ep.id);
+    // Unchecking the second part keeps the first.
+    if (had && hasPause(props.ep.id)) setHalf(props.ep.id, true);
+    // Offer to rate right after marking a Trakt-synced episode as watched.
+    if (prefs.askRate && isWatched(props.ep.id) && canRate() && !myRating()) setRating(true);
+  };
+  /** Something after the first part is already watched, so it can't be unchecked on its own. */
+  const firstFixed = () => firstPartFixed(props.ep.id);
+  const waiting = () => waitingOn(props.ep.id);
 
   return (
     <li
       data-ep={props.ep.id}
       class="group/ep flex scroll-mt-40 flex-wrap items-start gap-x-3 gap-y-1.5 rounded-lg px-2 py-2 sm:flex-nowrap transition-colors hover:bg-sea-100 dark:hover:bg-sea-800/50"
-      classList={{ 'opacity-55': watched() || viaAlternative() || skippable() }}
+      classList={{ 'opacity-55': watched() || viaAlternative() || skippable() || !!locked() }}
     >
       <Show
-        when={!watched() && waitingOn(props.ep.id).length}
+        when={hasPause(props.ep.id)}
         fallback={
-      <label class="mt-0.5 flex cursor-pointer items-center">
-        <input
-          type="checkbox"
-          class="h-5 w-5 cursor-pointer rounded border-sea-400 accent-strawhat-500 focus:ring-strawhat-500 dark:border-sea-600"
-          checked={watched()}
-          onChange={() => {
-            toggle(props.ep.id);
-            // Offer to rate right after marking a Trakt-synced episode as watched.
-            if (prefs.askRate && isWatched(props.ep.id) && canRate() && !myRating()) setRating(true);
-          }}
-          aria-label={`Mark ${displayed()} watched`}
-        />
-      </label>
+          <label class="mt-0.5 flex items-center" classList={{ 'cursor-pointer': !locked() }}>
+            <input
+              type="checkbox"
+              class="h-5 w-5 cursor-pointer rounded border-sea-400 accent-strawhat-500 focus:ring-strawhat-500 disabled:cursor-not-allowed disabled:opacity-40 dark:border-sea-600"
+              checked={watched()}
+              disabled={!!locked()}
+              title={locked() ? `First watch ${splitTitle(locked()!.ep.title).label} up to ${pauseTime(locked()!.ep.id)}` : undefined}
+              onChange={() => mark()}
+              aria-label={`Mark ${displayed()} watched`}
+            />
+          </label>
         }
       >
-        {/* Paused mid-way for a special: you finish (and check) it after that. */}
+        {/* Watched in two parts, with their own checkboxes below. */}
         <span
           class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded border border-dashed border-sea-400 text-[10px] font-bold text-sea-500 dark:border-sea-500 dark:text-sea-400"
-          title={`Finish this after ${waitingOn(props.ep.id).map(shortName).join(', ')}, then check it`}
-          aria-label="Paused: finish after the special below"
+          title="Watched in two parts, see the checkboxes below"
+          aria-hidden="true"
         >
-          ❚❚
+          {watched() ? '✓' : '❚❚'}
         </span>
       </Show>
 
@@ -206,9 +220,9 @@ export default function EpisodeRow(props: { ep: Episode; kind?: string; showNonC
         <Show when={variant()?.note}>
           <div class="mt-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">{variant()!.note}</div>
         </Show>
-        <Show when={props.ep.notes && props.ep.notes.length}>
+        <Show when={notes().length}>
           <ul class="mt-1 space-y-0.5">
-            <For each={props.ep.notes}>
+            <For each={notes()}>
               {(note) => (
                 <li class="flex gap-1.5 text-xs text-accent-600 dark:text-accent-300">
                   <span aria-hidden="true">⚑</span>
@@ -217,6 +231,37 @@ export default function EpisodeRow(props: { ep: Episode; kind?: string; showNonC
               )}
             </For>
           </ul>
+        </Show>
+        <EpisodeChoice epId={props.ep.id} />
+        <Show when={hasPause(props.ep.id)}>
+          <div class="mt-1.5 flex flex-col gap-1.5 text-xs font-semibold text-sea-700 dark:text-sea-200">
+            <label class="flex items-center gap-2" classList={{ 'cursor-pointer': !firstFixed() }}>
+              <input
+                type="checkbox"
+                class="h-5 w-5 shrink-0 cursor-pointer rounded accent-strawhat-500 disabled:cursor-not-allowed disabled:opacity-60"
+                checked={firstPartDone(props.ep.id)}
+                disabled={firstFixed()}
+                title={firstFixed() ? 'Uncheck what comes after it first' : undefined}
+                onChange={(e) => setHalf(props.ep.id, e.currentTarget.checked)}
+              />
+              Part 1: up to {pauseTime(props.ep.id)}
+            </label>
+            <label class="flex items-center gap-2" classList={{ 'cursor-pointer': watched() || !waiting().length }}>
+              <input
+                type="checkbox"
+                class="h-5 w-5 shrink-0 cursor-pointer rounded accent-strawhat-500 disabled:cursor-not-allowed disabled:opacity-40"
+                checked={watched()}
+                disabled={!watched() && (!firstPartDone(props.ep.id) || waiting().length > 0)}
+                onChange={() => mark()}
+              />
+              <span>
+                Part 2: from {pauseTime(props.ep.id)}
+                <Show when={!watched() && waiting().length}>
+                  <span class="font-normal text-sea-500 dark:text-sea-400"> (after {waiting().map(shortName).join(', ')})</span>
+                </Show>
+              </span>
+            </label>
+          </div>
         </Show>
       </div>
 

@@ -30,13 +30,23 @@ function load(): WatchedMap {
   }
 }
 
-const [state, setState] = createStore<{ watched: WatchedMap }>({ watched: load() });
+/** Episodes you pause mid-way (lib/pause.ts) whose first part is watched: id -> when. Only on this device. */
+function loadHalf(): WatchedMap {
+  try {
+    const half = JSON.parse(localStorage.getItem(KEY) ?? '{}')?.half;
+    return half && typeof half === 'object' && !Array.isArray(half) ? half : {};
+  } catch {
+    return {};
+  }
+}
+
+const [state, setState] = createStore<{ watched: WatchedMap; half: WatchedMap }>({ watched: load(), half: loadHalf() });
 
 // Persist on every change. Rooted so the global effect has an owner.
 createRoot(() => {
   createEffect(() => {
     try {
-      localStorage.setItem(KEY, JSON.stringify({ watched: state.watched }));
+      localStorage.setItem(KEY, JSON.stringify({ watched: state.watched, half: state.half }));
     } catch {
       /* storage full or unavailable, ignore */
     }
@@ -47,6 +57,16 @@ export const progress = state;
 
 export function isWatched(id: string): boolean {
   return state.watched[id] != null;
+}
+
+/** Mark the first part of a paused episode watched (up to the pause), or not. */
+export function setHalf(id: string, value: boolean) {
+  setState(
+    produce((s) => {
+      if (value) s.half[id] = Date.now();
+      else delete s.half[id];
+    }),
+  );
 }
 
 /** When an episode was marked watched (ms epoch), or null if unknown / not watched. */
@@ -76,6 +96,7 @@ export function setMany(ids: string[], value: boolean, opts: { silent?: boolean 
   setState(
     produce((s) => {
       for (const id of changed) {
+        delete s.half[id];
         if (value) s.watched[id] = now;
         else delete s.watched[id];
       }
@@ -113,13 +134,18 @@ export function applyWatchTimes(times: Record<string, number>) {
 }
 
 export function clearAll() {
-  setState('watched', {});
+  setState(
+    produce((s) => {
+      s.watched = {};
+      s.half = {};
+    }),
+  );
 }
 
 export function exportJSON(): string {
   return JSON.stringify(
     // `watched` stays a plain id list (older versions can read it); `watchedAt` adds the times.
-    { app: 'one-pace-viewing-guide', version: 2, watched: Object.keys(state.watched), watchedAt: { ...state.watched } },
+    { app: 'one-pace-viewing-guide', version: 2, watched: Object.keys(state.watched), watchedAt: { ...state.watched }, half: { ...state.half } },
     null,
     2,
   );
@@ -139,7 +165,12 @@ export function importJSON(text: string, merge = false): number {
   const times: Record<string, unknown> = (parsed?.watchedAt && typeof parsed.watchedAt === 'object' && parsed.watchedAt) || {};
   setState(
     produce((s) => {
-      if (!merge) s.watched = {};
+      if (!merge) {
+        s.watched = {};
+        s.half = {};
+      }
+      if (parsed?.half && typeof parsed.half === 'object')
+        for (const [id, t] of Object.entries(parsed.half)) if (typeof t === 'number') s.half[id] = t;
       for (const id of ids) {
         if (typeof id !== 'string') continue;
         const t = times[id];

@@ -16770,7 +16770,7 @@
                   "canon": true,
                   "id": "one-pace:post-war-03",
                   "notes": [
-                    "Pause at 19:53 for the ASL childhood filler below (3 episodes), then finish this episode. Optional: skip it unless you want more time with the brothers."
+                    "Pause at 19:53 for the ASL childhood filler below (Episodes 497–499 and Episode 500 up to 07:37), then finish this episode. Optional: skip it unless you want more time with the brothers."
                   ],
                   "traktEpisode": {
                     "season": 27,
@@ -17004,14 +17004,14 @@
             },
             {
               "id": "filler-asl",
-              "label": "ASL childhood (Episodes 497–499)",
+              "label": "ASL childhood (Episodes 497–500)",
               "kind": "filler",
               "canonPath": false,
               "isAlternative": false,
               "defaultOpen": true,
               "rating": null,
               "notes": [
-                "More of the brothers’ childhood, slower and with nothing new for the story (Skippable to save time). Safe to watch up to Episode 500 at 07:37."
+                "More of the brothers’ childhood, slower and with nothing new for the story (Skippable to save time). Stop Episode 500 at 07:37, then return to Post-War 03 at 19:53."
               ],
               "afterEpisode": "one-pace:post-war-03",
               "episodes": [
@@ -17118,6 +17118,36 @@
                   ],
                   "traktRating": 7.6,
                   "traktVotes": 149,
+                  "traktRatingFrom": "anime"
+                },
+                {
+                  "title": "Episode 500 (00:00–07:37) - Freedom Taken Away! The Nobles' Plot Closing in on the Brothers!",
+                  "fullTitle": "Freedom Taken Away! The Nobles' Plot Closing in on the Brothers!",
+                  "rating": 7.8,
+                  "tierColor": "#F4D03F",
+                  "pace": null,
+                  "paceNumber": null,
+                  "anime": "500",
+                  "chapters": null,
+                  "meta": "Anime 500, 00:00–07:37 • Filler",
+                  "description": "Play Episode 500 until 07:37, then go back to Post-War 03 at 19:53.",
+                  "links": {
+                    "onepace": null,
+                    "stremio": "https://web.stremio.com/#/detail/series/tt0388629/tt0388629%3A14%3A19",
+                    "netflix": null,
+                    "mega": null,
+                    "drive": null,
+                    "nyaa": null,
+                    "other": null
+                  },
+                  "canon": false,
+                  "nonCanon": true,
+                  "id": "filler:episode-500-asl-childhood",
+                  "clip": "00:00–07:37",
+                  "runtime": 8,
+                  "runtimeSource": "clip",
+                  "traktRating": 7.6,
+                  "traktVotes": 158,
                   "traktRatingFrom": "anime"
                 }
               ],

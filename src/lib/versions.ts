@@ -118,8 +118,8 @@ export const VERSION_SETS: VersionSet[] = [
     default: 'watch',
     optional: true,
     options: [
-      { value: 'watch', label: 'Watch', title: 'Pause Post-War 03 at 19:53 for episodes 497, 498 and 499' },
-      { value: 'skip', label: 'Skip', title: 'Hide the three episodes and play Post-War 03 straight through' },
+      { value: 'watch', label: 'Watch', title: 'Pause Post-War 03 at 19:53 for Episodes 497–499 and Episode 500 up to 07:37' },
+      { value: 'skip', label: 'Skip', title: 'Hide the ASL filler and play Post-War 03 straight through' },
     ],
   },
 ];

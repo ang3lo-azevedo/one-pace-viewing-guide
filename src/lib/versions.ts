@@ -51,6 +51,7 @@ export const VERSION_SETS: VersionSet[] = [
     options: [
       { value: 'funpace', label: 'Fun Pace', title: 'Paced cut of the filler' },
       { value: 'original', label: 'Original anime', title: 'The full original anime episodes' },
+      { value: 'skip', label: 'Skip', title: 'Hide the G-8 filler arc' },
     ],
   },
   {
@@ -61,6 +62,7 @@ export const VERSION_SETS: VersionSet[] = [
     options: [
       { value: 'funpace', label: 'Fun Pace', title: 'Paced cut of the filler' },
       { value: 'original', label: 'Original anime', title: 'The full original anime episode' },
+      { value: 'skip', label: 'Skip', title: "Hide Brook's Struggle (Episode 384)" },
     ],
   },
   {
@@ -120,6 +122,76 @@ export const VERSION_SETS: VersionSet[] = [
     options: [
       { value: 'watch', label: 'Watch', title: 'Pause Post-War 03 at 19:53 for Episodes 497–499 and Episode 500 up to 07:37' },
       { value: 'skip', label: 'Skip', title: 'Hide the ASL filler and play Post-War 03 straight through' },
+    ],
+  },
+  {
+    key: 'ep506',
+    label: 'Episode 506 filler',
+    default: 'watch',
+    optional: true,
+    options: [
+      { value: 'watch', label: 'Watch', title: "Show Episode 506: The Straw Hats' Reactions between Post-War 05 and 06" },
+      { value: 'skip', label: 'Skip', title: 'Hide Episode 506' },
+    ],
+  },
+  {
+    key: 'zAmbition',
+    label: "Z's Ambition filler",
+    default: 'watch',
+    optional: true,
+    options: [
+      { value: 'watch', label: 'Watch', title: 'Show episodes 575–578 before Glorious Island and Film Z' },
+      { value: 'skip', label: 'Skip', title: "Hide Z's Ambition" },
+    ],
+  },
+  {
+    key: 'caesar',
+    label: "Caesar's Retrieval filler",
+    default: 'watch',
+    optional: true,
+    options: [
+      { value: 'watch', label: 'Watch', title: 'Show episodes 626–628 in Punk Hazard' },
+      { value: 'skip', label: 'Skip', title: "Hide Caesar's Retrieval" },
+    ],
+  },
+  {
+    key: 'marineRookies',
+    label: 'Marine Rookies filler',
+    default: 'watch',
+    optional: true,
+    options: [
+      { value: 'watch', label: 'Watch', title: 'Show episodes 780–782 in Whole Cake Island' },
+      { value: 'skip', label: 'Skip', title: 'Hide Marine Rookies' },
+    ],
+  },
+  {
+    key: 'scene954',
+    label: 'Episode 954 scene',
+    default: 'watch',
+    optional: true,
+    options: [
+      { value: 'watch', label: 'Watch', title: 'Pause Wano 28 at 13:39 for the anime-only scene (05:40–07:44)' },
+      { value: 'skip', label: 'Skip', title: 'Hide it and play Wano 28 straight through' },
+    ],
+  },
+  {
+    key: 'scene994',
+    label: 'Episode 994 scene',
+    default: 'watch',
+    optional: true,
+    options: [
+      { value: 'watch', label: 'Watch', title: 'Show the anime-only scene (11:00–18:28) between Wano 47 and 48' },
+      { value: 'skip', label: 'Skip', title: 'Hide it' },
+    ],
+  },
+  {
+    key: 'endOfWanoFiller',
+    label: 'End of Wano 03.5 filler',
+    default: 'watch',
+    optional: true,
+    options: [
+      { value: 'watch', label: 'Watch', title: 'Show End of Wano 03.5 (Episode 1084) after End of Wano 03' },
+      { value: 'skip', label: 'Skip', title: 'Hide it' },
     ],
   },
 ];

@@ -25,6 +25,8 @@ export default function GroupBlock(props: {
   nodeNonCanon?: boolean;
   /** The only section of its arc: show the entries directly, without a second header. */
   bare?: boolean;
+  /** Shown inline under an episode (already indented by its parent row). */
+  nested?: boolean;
 }) {
   // Extra sections inside a main-route arc (e.g. Live Action, a special) are tagged and indented.
   const isExtra = () => !props.nodeExtra && !!props.node && !props.group.isAlternative && extraCategory(props.group as Group, props.node as GuideNode) !== null;
@@ -58,14 +60,15 @@ export default function GroupBlock(props: {
       data-open-title={props.group.label}
       classList={{
         'overflow-clip rounded-lg border group-bg': !props.bare,
-        'ml-4 sm:ml-8 border-l-4 !border-l-amber-400/60': !props.bare && isExtra(),
+        'ml-4 sm:ml-8 border-l-4 !border-l-amber-400/60': !props.bare && isExtra() && !props.nested,
+        'border-l-4 !border-l-amber-400/60': !props.bare && isExtra() && props.nested,
         'border-dashed opacity-90': !props.bare && props.group.isAlternative,
         'border-sea-200 dark:border-sea-800': !props.bare && !props.group.isAlternative,
       }}
     >
       <Show when={!props.bare}>
-      <div class="flex items-center gap-2 px-3 py-2">
-        <button class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-left sm:flex-nowrap" data-toggle onClick={() => setOpen(!open())} aria-expanded={open()}>
+      <div class="flex flex-wrap items-center gap-x-2 gap-y-1.5 px-3 py-2">
+        <button class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1.5 text-left" data-toggle onClick={() => setOpen(!open())} aria-expanded={open()}>
           <span class="text-xs transition-transform" classList={{ 'rotate-90': open() }} aria-hidden="true">
             ▶
           </span>
@@ -75,7 +78,7 @@ export default function GroupBlock(props: {
           >
             {kindLabel(props.group.kind)}
           </span>
-          <span class="min-w-0 text-sm font-bold sm:truncate">{props.group.label}</span>
+          <span class="min-w-0 text-sm font-bold leading-snug">{props.group.label}</span>
           <Tags extra={isExtra()} nonCanon={!props.nodeNonCanon && allNonCanon()} />
           <Show when={props.group.episodes.length > 1}>
             <SectionTrakt what="section" episodeIds={ids()} />
@@ -90,42 +93,44 @@ export default function GroupBlock(props: {
           </Show>
         </button>
 
-        <Show when={prog()}>
-          <span class="hidden shrink-0 items-center gap-1.5 sm:flex">
-            <span class="h-1.5 w-14 overflow-hidden rounded-full bg-sea-200 dark:bg-sea-800">
-              <span class="voyage-fill block h-full rounded-full" style={{ width: `${prog()!.pct}%` }} />
+        <div class="ml-auto flex shrink-0 items-center gap-2">
+          <Show when={prog()}>
+            <span class="hidden shrink-0 items-center gap-1.5 sm:flex">
+              <span class="h-1.5 w-14 overflow-hidden rounded-full bg-sea-200 dark:bg-sea-800">
+                <span class="voyage-fill block h-full rounded-full" style={{ width: `${prog()!.pct}%` }} />
+              </span>
+              <span class="text-[11px] tabular-nums text-sea-500 dark:text-sea-400">{Math.round(prog()!.pct)}%</span>
+              <span class="text-[11px] tabular-nums text-sea-400 dark:text-sea-500" title="Watch time left / total">
+                · {prog()!.minDone >= prog()!.minTotal ? fmtDuration(prog()!.minTotal) : `${fmtDuration(prog()!.minTotal - prog()!.minDone)} left of ${fmtDuration(prog()!.minTotal)}`}
+              </span>
+              <Show when={share()}>
+                {(sh) => (
+                  <span class="text-[11px] tabular-nums text-sea-400 dark:text-sea-500" title={sh().title}>
+                    · {sh().value}
+                  </span>
+                )}
+              </Show>
+              <Show when={seen()}>
+                {(w) => (
+                  <span class="whitespace-nowrap text-[11px] tabular-nums text-sea-400 dark:text-sea-500" title={w().title}>
+                    · {w().label === 'Watched' ? '' : 'since '}{w().value}
+                  </span>
+                )}
+              </Show>
             </span>
-            <span class="text-[11px] tabular-nums text-sea-500 dark:text-sea-400">{Math.round(prog()!.pct)}%</span>
-            <span class="text-[11px] tabular-nums text-sea-400 dark:text-sea-500" title="Watch time left / total">
-              · {prog()!.minDone >= prog()!.minTotal ? fmtDuration(prog()!.minTotal) : `${fmtDuration(prog()!.minTotal - prog()!.minDone)} left of ${fmtDuration(prog()!.minTotal)}`}
-            </span>
-            <Show when={share()}>
-              {(sh) => (
-                <span class="text-[11px] tabular-nums text-sea-400 dark:text-sea-500" title={sh().title}>
-                  · {sh().value}
-                </span>
-              )}
-            </Show>
-            <Show when={seen()}>
-              {(w) => (
-                <span class="whitespace-nowrap text-[11px] tabular-nums text-sea-400 dark:text-sea-500" title={w().title}>
-                  · {w().label === 'Watched' ? '' : 'since '}{w().value}
-                </span>
-              )}
-            </Show>
+          </Show>
+          <span class="shrink-0 text-xs tabular-nums text-sea-500 dark:text-sea-400">
+            {prog()?.watched ?? 0}/{prog()?.total ?? 0}
           </span>
-        </Show>
-        <span class="shrink-0 text-xs tabular-nums text-sea-500 dark:text-sea-400">
-          {prog()?.watched ?? 0}/{prog()?.total ?? 0}
-        </span>
-        <button
-          class="chip shrink-0 border-sea-300 text-[11px] text-sea-500 enabled:hover:border-strawhat-500 enabled:hover:text-strawhat-500 disabled:cursor-not-allowed disabled:opacity-40 dark:border-sea-600 dark:text-sea-300"
-          disabled={!!locked()}
-          onClick={() => confirmBulk(ids(), !allWatched(), `in "${props.group.label}"`)}
-          title={locked() ? lockText() : allWatched() ? 'Unmark all in this section' : 'Mark all in this section watched'}
-        >
-          {allWatched() ? 'Clear' : 'Mark all'}
-        </button>
+          <button
+            class="chip shrink-0 border-sea-300 text-[11px] text-sea-500 enabled:hover:border-strawhat-500 enabled:hover:text-strawhat-500 disabled:cursor-not-allowed disabled:opacity-40 dark:border-sea-600 dark:text-sea-300"
+            disabled={!!locked()}
+            onClick={() => confirmBulk(ids(), !allWatched(), `in "${props.group.label}"`)}
+            title={locked() ? lockText() : allWatched() ? 'Unmark all in this section' : 'Mark all in this section watched'}
+          >
+            {allWatched() ? 'Clear' : 'Mark all'}
+          </button>
+        </div>
       </div>
       </Show>
 
@@ -177,8 +182,8 @@ export default function GroupBlock(props: {
                   <EpisodeRow ep={ep} kind={props.group.kind} showNonCanon={!props.nodeNonCanon && !allNonCanon()} />
                   <For each={props.inline?.get(ep.id) ?? []}>
                     {(child) => (
-                      <li class="py-2 pl-4">
-                        <GroupBlock group={child} inline={props.inline} node={props.node} nodeExtra={props.nodeExtra} nodeNonCanon={props.nodeNonCanon} />
+                      <li class="py-2 pl-2 sm:pl-4">
+                        <GroupBlock group={child} inline={props.inline} node={props.node} nodeExtra={props.nodeExtra} nodeNonCanon={props.nodeNonCanon} nested />
                       </li>
                     )}
                   </For>

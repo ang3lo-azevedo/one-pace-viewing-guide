@@ -46,7 +46,7 @@ export default function SectionTrakt(props: {
           target="_blank"
           rel="noopener noreferrer"
           onClick={stop}
-          class="inline-flex items-center rounded-md border border-[#ed1c24]/50 px-1.5 py-[3px] text-[11px] font-semibold leading-none text-[#ed1c24] hover:bg-[#ed1c24]/10"
+          class="inline-flex shrink-0 items-center whitespace-nowrap rounded-md border border-[#ed1c24]/50 px-1.5 py-[3px] text-[11px] font-semibold leading-none text-[#ed1c24] hover:bg-[#ed1c24]/10"
           title={props.entry?.traktRating ? traktTitle(props.entry) : `Trakt rating ${props.rating}: the average of this ${props.what}'s episodes on Trakt, by length. Open on Trakt`}
         >
           Trakt {props.rating?.toFixed(1)}
@@ -55,7 +55,7 @@ export default function SectionTrakt(props: {
       <Show when={(!rateable() || !mine()) && suggestion()}>
         {(sg) => (
           <span
-            class="inline-flex items-center rounded-md border border-[#ed1c24] bg-[#ed1c24]/15 px-1.5 py-[3px] text-[11px] font-semibold leading-none text-[#ed1c24] dark:text-[#ff5a5f]"
+            class="inline-flex shrink-0 items-center whitespace-nowrap rounded-md border border-[#ed1c24] bg-[#ed1c24]/15 px-1.5 py-[3px] text-[11px] font-semibold leading-none text-[#ed1c24] dark:text-[#ff5a5f]"
             title={`Your average rating of the ${sg().count} episode${sg().count === 1 ? '' : 's'} you rated in this ${props.what}`}
             onClick={stop}
           >

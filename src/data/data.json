@@ -17200,7 +17200,8 @@
                   "runtimeSource": "anime"
                 }
               ],
-              "afterEpisode": "one-pace:post-war-05"
+              "afterEpisode": "one-pace:post-war-05",
+              "setting": "ep506"
             }
           ],
           "traktSeason": {
@@ -19717,6 +19718,7 @@
               "defaultOpen": true,
               "rating": 6.8,
               "notes": [],
+              "setting": "zAmbition",
               "episodes": [
                 {
                   "title": "Z's Ambition (Eps 575–578)",
@@ -20885,7 +20887,8 @@
                   "runtime": 72,
                   "runtimeSource": "anime"
                 }
-              ]
+              ],
+              "setting": "caesar"
             }
           ],
           "traktSeason": {
@@ -25285,7 +25288,8 @@
                   "runtime": 72,
                   "runtimeSource": "anime"
                 }
-              ]
+              ],
+              "setting": "marineRookies"
             }
           ],
           "traktSeason": {
@@ -26816,6 +26820,7 @@
               "rating": null,
               "notes": [],
               "afterEpisode": "one-pace-wano-acts-1-2:wano-28",
+              "setting": "scene954",
               "episodes": [
                 {
                   "title": "Anime-only scene: Episode 954 (05:40–07:44)",
@@ -28551,6 +28556,7 @@
               "rating": null,
               "notes": [],
               "afterEpisode": "one-pace-onigashima-raid:wano-47",
+              "setting": "scene994",
               "episodes": [
                 {
                   "title": "Anime-only scene: Episode 994 (11:00–18:28)",
@@ -32178,6 +32184,7 @@
               "rating": null,
               "notes": [],
               "afterEpisode": "onigashima-paced-end-of-wano:/detail/series/pp_onipace/ONIG_WA_3",
+              "setting": "endOfWanoFiller",
               "episodes": [
                 {
                   "title": "End of Wano 03.5 - Farewell (Filler)",

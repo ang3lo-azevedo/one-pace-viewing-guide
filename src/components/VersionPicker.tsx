@@ -41,30 +41,46 @@ export function InlineChoice<T>(props: { label: string; options: Option<T>[]; va
   );
 }
 
-const versionsByUid = new Map<string, string[]>();
+const versionsByUid = new Map<string, { key: string; optionalGroup?: { group: (typeof guide.sagas)[number]['nodes'][number]['groups'][number]; node: (typeof guide.sagas)[number]['nodes'][number] } }[]>();
 for (const s of guide.sagas)
   for (const n of s.nodes) {
-    const keys = new Set([
-      ...[n.version, ...n.groups.map((g) => g.version)].filter(Boolean).map((v) => v!.split(':')[0]),
-      // Watch / Skip choices show on the episode instead (EpisodeChoice).
-      ...n.groups.map((g) => g.setting).filter((v): v is string => !!v && !versionSet.get(v)?.optional),
-    ]);
-    if (keys.size) versionsByUid.set(n.uid, [...keys]);
+    const seen = new Set<string>();
+    const list: { key: string; optionalGroup?: { group: (typeof n.groups)[number]; node: typeof n } }[] = [];
+    for (const v of [n.version, ...n.groups.map((g) => g.version)].filter(Boolean).map((v) => v!.split(':')[0])) {
+      if (seen.has(v)) continue;
+      seen.add(v);
+      list.push({ key: v });
+    }
+    for (const g of n.groups) {
+      if (!g.setting || seen.has(g.setting)) continue;
+      const set = versionSet.get(g.setting);
+      // Optional choices with afterEpisode show on that episode instead (EpisodeChoice).
+      if (set?.optional && g.afterEpisode) continue;
+      seen.add(g.setting);
+      list.push({ key: g.setting, ...(set?.optional ? { optionalGroup: { group: g, node: n } } : {}) });
+    }
+    if (list.length) versionsByUid.set(n.uid, list);
   }
 
 /** Version choices for the section they affect (Fish-Man Island, G-8, Strong World...). */
 export default function VersionPicker(props: { node: { uid: string } }) {
+  const visible = () =>
+    (versionsByUid.get(props.node.uid) ?? []).filter(({ optionalGroup }) => {
+      if (!optionalGroup) return true;
+      const { group, node } = optionalGroup;
+      return !(prefs.hideNonCanon && group.episodes.every((e) => e.nonCanon)) && typeIncluded(group, node);
+    });
   return (
-    <For each={versionsByUid.get(props.node.uid) ?? []}>
-      {(key) => {
+    <For each={visible()}>
+      {({ key }) => {
         const set = versionSet.get(key)!;
         return (
           <InlineChoice<string>
-            label={key === 'strongworld' || key === 'monsters' ? `Watch ${set.label}` : 'Watching'}
+            label={set.optional ? set.label : key === 'strongworld' || key === 'monsters' ? `Watch ${set.label}` : 'Watching'}
             value={prefs.versions[key]}
             onPick={(v) => setVersion(key, v)}
             options={set.options}
-            hint={set.placement || prefs.versions[key] === 'both' ? 'Also in Preferences.' : 'Also in Preferences. The other version stays as an alternative.'}
+            hint={set.placement || set.optional || prefs.versions[key] === 'both' || prefs.versions[key] === 'skip' ? 'Also in Preferences.' : 'Also in Preferences. The other version stays as an alternative.'}
           />
         );
       }}

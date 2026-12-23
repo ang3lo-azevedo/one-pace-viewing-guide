@@ -4835,7 +4835,7 @@
                 {
                   "title": "Baratie 06 - MH5",
                   "fullTitle": "MH5",
-                  "rating": 7.6,
+                  "rating": 7.5,
                   "tierColor": "#F4D03F",
                   "pace": "Pace 21",
                   "paceNumber": 21,
@@ -6511,7 +6511,7 @@
                 {
                   "title": "Little Garden 04 - ...",
                   "fullTitle": "Luffy vs. Mr. 3",
-                  "rating": 7.6,
+                  "rating": 7.5,
                   "tierColor": "#F4D03F",
                   "pace": "Pace 46",
                   "paceNumber": 46,
@@ -6867,7 +6867,7 @@
                 {
                   "title": "Drum Island 05 - Inherited Will",
                   "fullTitle": "Inherited Will",
-                  "rating": 8.9,
+                  "rating": 8.8,
                   "tierColor": "#28B463",
                   "pace": "Pace 52",
                   "paceNumber": 52,
@@ -7411,7 +7411,7 @@
                 {
                   "title": "Alabasta 07 - It Begins",
                   "fullTitle": "It Begins",
-                  "rating": 8.1,
+                  "rating": 8.0,
                   "tierColor": "#28B463",
                   "pace": "Pace 62",
                   "paceNumber": 62,
@@ -13707,7 +13707,7 @@
                 {
                   "title": "Episode 0377 (S12E52) - The Pain…",
                   "fullTitle": "The Pain of My Crewmates Is My Pain! Zoro's Desperate Fight!",
-                  "rating": 9.7,
+                  "rating": 9.8,
                   "tierColor": "#1DA1F2",
                   "pace": null,
                   "paceNumber": null,
@@ -17376,7 +17376,7 @@
     {
       "id": "fish-man-island-saga",
       "title": "Fish-Man Island Saga",
-      "rating": 7.7,
+      "rating": 8.3,
       "pace": "Pace 241–267",
       "anime": "517–574",
       "chapters": "598–653",
@@ -17385,7 +17385,7 @@
           "id": "return-to-sabaody-arc",
           "type": "arc",
           "title": "Return to Sabaody Arc",
-          "rating": 8.4,
+          "rating": 8.5,
           "pace": "Pace 241–243",
           "anime": "517–522",
           "chapters": "598–602",
@@ -17404,7 +17404,7 @@
                 {
                   "title": "Log 01 - The New Beginning! The…",
                   "fullTitle": "The New Beginning! The Straw Hats Reunite!",
-                  "rating": 8.5,
+                  "rating": 8.4,
                   "tierColor": "#28B463",
                   "pace": null,
                   "paceNumber": null,
@@ -17449,7 +17449,7 @@
                 {
                   "title": "Log 02 - Set Sail! The Dawn of…",
                   "fullTitle": "Set Sail! The Dawn of Adventure to the New World",
-                  "rating": 8.4,
+                  "rating": 8.7,
                   "tierColor": "#28B463",
                   "pace": null,
                   "paceNumber": null,
@@ -17758,7 +17758,7 @@
           "id": "fish-man-island-arc",
           "type": "arc",
           "title": "Fish-Man Island Arc",
-          "rating": 7.6,
+          "rating": 8.2,
           "pace": "Pace 244–267",
           "anime": "523–574",
           "chapters": "603–653",
@@ -17777,8 +17777,8 @@
                 {
                   "title": "Log 04 - A Deep Sea Adventure!…",
                   "fullTitle": "A Deep Sea Adventure! A Looming Undersea Threat",
-                  "rating": 7.6,
-                  "tierColor": "#F4D03F",
+                  "rating": 8.1,
+                  "tierColor": "#28B463",
                   "pace": null,
                   "paceNumber": null,
                   "anime": "523–525",
@@ -17822,7 +17822,7 @@
                 {
                   "title": "Log 05 - Undersea Volcanic Eruption!…",
                   "fullTitle": "Undersea Volcanic Eruption! The Straw Hats in Turmoil",
-                  "rating": 7.5,
+                  "rating": 7.9,
                   "tierColor": "#F4D03F",
                   "pace": null,
                   "paceNumber": null,
@@ -17867,7 +17867,7 @@
                 {
                   "title": "Log 06 - Mermaids' Paradise! Landing…",
                   "fullTitle": "Mermaids' Paradise! Landing at Fish-Man Island",
-                  "rating": 7.4,
+                  "rating": 7.8,
                   "tierColor": "#F4D03F",
                   "pace": null,
                   "paceNumber": null,
@@ -17907,7 +17907,7 @@
                 {
                   "title": "Log 07 - A Terror in the Deep…",
                   "fullTitle": "A Terror in the Deep Sea! Hody's Ambition",
-                  "rating": 7.3,
+                  "rating": 7.7,
                   "tierColor": "#F4D03F",
                   "pace": null,
                   "paceNumber": null,
@@ -17947,7 +17947,7 @@
                 {
                   "title": "Log 08 - A Coward Crybaby!…",
                   "fullTitle": "A Coward Crybaby! Shirahoshi, the Mermaid Princess",
-                  "rating": 7.2,
+                  "rating": 7.8,
                   "tierColor": "#F4D03F",
                   "pace": null,
                   "paceNumber": null,
@@ -17987,7 +17987,7 @@
                 {
                   "title": "Log 09 - Kidnapping?! Luffy and…",
                   "fullTitle": "Kidnapping?! Luffy and Shirahoshi",
-                  "rating": 7.4,
+                  "rating": 7.9,
                   "tierColor": "#F4D03F",
                   "pace": null,
                   "paceNumber": null,
@@ -18027,7 +18027,7 @@
                 {
                   "title": "Log 10 - A Raid Begins! Hody and…",
                   "fullTitle": "A Raid Begins! Hody and Decken",
-                  "rating": 7.5,
+                  "rating": 7.9,
                   "tierColor": "#F4D03F",
                   "pace": null,
                   "paceNumber": null,
@@ -18072,8 +18072,8 @@
                 {
                   "title": "Log 11 - Jinbe's Confession - A…",
                   "fullTitle": "Jinbe's Confession - A Shocking History of the Fish-Men",
-                  "rating": 7.6,
-                  "tierColor": "#F4D03F",
+                  "rating": 8.1,
+                  "tierColor": "#28B463",
                   "pace": null,
                   "paceNumber": null,
                   "anime": "537–539",
@@ -18117,7 +18117,7 @@
                 {
                   "title": "Log 12 - Fish-Man Island's Past!…",
                   "fullTitle": "Fish-Man Island's Past! Otohime and Tiger",
-                  "rating": 8.0,
+                  "rating": 8.5,
                   "tierColor": "#28B463",
                   "pace": null,
                   "paceNumber": null,
@@ -18157,8 +18157,8 @@
                 {
                   "title": "Log 13 - Tiger's Regret - The…",
                   "fullTitle": "Tiger's Regret - The Future That Otohime Envisions!",
-                  "rating": 7.8,
-                  "tierColor": "#F4D03F",
+                  "rating": 8.5,
+                  "tierColor": "#28B463",
                   "pace": null,
                   "paceNumber": null,
                   "anime": "543–546",
@@ -18207,8 +18207,8 @@
                 {
                   "title": "Log 14 - The Tragedy of Otohime…",
                   "fullTitle": "The Tragedy of Otohime - Hody Declares War",
-                  "rating": 7.7,
-                  "tierColor": "#F4D03F",
+                  "rating": 8.6,
+                  "tierColor": "#28B463",
                   "pace": null,
                   "paceNumber": null,
                   "anime": "546–548",
@@ -18252,7 +18252,7 @@
                 {
                   "title": "Log 15 - Hody's Accident! The…",
                   "fullTitle": "Hody's Accident! The Princes Strike Back",
-                  "rating": 7.1,
+                  "rating": 7.7,
                   "tierColor": "#F4D03F",
                   "pace": null,
                   "paceNumber": null,
@@ -18297,8 +18297,8 @@
                 {
                   "title": "Log 16 - Shirahoshi's Desperate Cry…",
                   "fullTitle": "Shirahoshi's Desperate Cry - Luffy Begins His Attack!",
-                  "rating": 7.8,
-                  "tierColor": "#F4D03F",
+                  "rating": 8.6,
+                  "tierColor": "#28B463",
                   "pace": null,
                   "paceNumber": null,
                   "anime": "552–553",
@@ -18337,7 +18337,7 @@
                 {
                   "title": "Log 17 - Battle Royal! The Straw…",
                   "fullTitle": "Battle Royal! The Straw Hats vs. 100,000 Opponents",
-                  "rating": 8.1,
+                  "rating": 8.7,
                   "tierColor": "#28B463",
                   "pace": null,
                   "paceNumber": null,
@@ -18387,8 +18387,8 @@
                 {
                   "title": "Log 18 - Fish-Man Island Faces…",
                   "fullTitle": "Fish-Man Island Faces Destruction! Noah, the Ancient Ark",
-                  "rating": 7.3,
-                  "tierColor": "#F4D03F",
+                  "rating": 8.1,
+                  "tierColor": "#28B463",
                   "pace": null,
                   "paceNumber": null,
                   "anime": "557–561",
@@ -18442,8 +18442,8 @@
                 {
                   "title": "Log 19 - Luffy vs. Hody! All-Out…",
                   "fullTitle": "Luffy vs. Hody! All-Out Red Hawk",
-                  "rating": 7.2,
-                  "tierColor": "#F4D03F",
+                  "rating": 8.6,
+                  "tierColor": "#28B463",
                   "pace": null,
                   "paceNumber": null,
                   "anime": "562–565",
@@ -18492,8 +18492,8 @@
                 {
                   "title": "Log 20 - The Promise of the…",
                   "fullTitle": "The Promise of the Future - The Road Toward the Sun",
-                  "rating": 7.8,
-                  "tierColor": "#F4D03F",
+                  "rating": 8.9,
+                  "tierColor": "#28B463",
                   "pace": null,
                   "paceNumber": null,
                   "anime": "565–568",
@@ -18542,8 +18542,8 @@
                 {
                   "title": "Log 21 - Goodbye, Fish-Man Island!…",
                   "fullTitle": "Goodbye, Fish-Man Island! To the New World, the Mightiest Sea in the World",
-                  "rating": 7.7,
-                  "tierColor": "#F4D03F",
+                  "rating": 8.5,
+                  "tierColor": "#28B463",
                   "pace": null,
                   "paceNumber": null,
                   "anime": "569–573",
@@ -19029,7 +19029,7 @@
                 {
                   "title": "Fish-Man Island 13 - Shaking of the Kingdom!…",
                   "fullTitle": "Shaking of the Kingdom! Luffy vs. Jinbe!",
-                  "rating": 7.5,
+                  "rating": 7.4,
                   "tierColor": "#F4D03F",
                   "pace": "Pace 256",
                   "paceNumber": 256,
@@ -20157,7 +20157,7 @@
                 {
                   "title": "Punk Hazard 08 - Blizzard with a Chance…",
                   "fullTitle": "Blizzard with a Chance of Slime",
-                  "rating": 7.5,
+                  "rating": 7.4,
                   "tierColor": "#F4D03F",
                   "pace": "Pace 275",
                   "paceNumber": 275,
@@ -20564,8 +20564,8 @@
                 {
                   "title": "Punk Hazard 19 - The Strongest Grizzly…",
                   "fullTitle": "The Strongest Grizzly Magnum and the Assassins from Dressrosa!",
-                  "rating": 8.0,
-                  "tierColor": "#28B463",
+                  "rating": 7.9,
+                  "tierColor": "#F4D03F",
                   "pace": "Pace 286",
                   "paceNumber": 286,
                   "anime": "617–618",
@@ -23171,7 +23171,7 @@
                 {
                   "title": "Zou 06 - Tea Party Invitation",
                   "fullTitle": "Tea Party Invitation",
-                  "rating": 8.3,
+                  "rating": 8.4,
                   "tierColor": "#28B463",
                   "pace": "Pace 343",
                   "paceNumber": 343,
@@ -25583,8 +25583,8 @@
                 {
                   "title": "Wano 01 - Onward to Wano",
                   "fullTitle": "Onward to Wano",
-                  "rating": 8.0,
-                  "tierColor": "#28B463",
+                  "rating": 7.9,
+                  "tierColor": "#F4D03F",
                   "pace": "Pace 390",
                   "paceNumber": 390,
                   "anime": "890–891",
@@ -25960,8 +25960,8 @@
                 {
                   "title": "Wano 11 - Emperor Kaido vs. Luffy",
                   "fullTitle": "Emperor Kaido vs. Luffy",
-                  "rating": 9.7,
-                  "tierColor": "#1DA1F2",
+                  "rating": 9.6,
+                  "tierColor": "#186A3B",
                   "pace": "Pace 400",
                   "paceNumber": 400,
                   "anime": "914–915",
@@ -26490,7 +26490,7 @@
                 {
                   "title": "Wano 25 - Queen vs. Olin",
                   "fullTitle": "Queen vs. Olin",
-                  "rating": 8.1,
+                  "rating": 8.0,
                   "tierColor": "#28B463",
                   "pace": "Pace 414",
                   "paceNumber": 414,
@@ -26929,8 +26929,8 @@
                 {
                   "title": "Episode 0914 (S21E23) - Finally Clashing!…",
                   "fullTitle": "Finally Clashing! The Ferocious Luffy vs. Kaido!",
-                  "rating": 9.7,
-                  "tierColor": "#1DA1F2",
+                  "rating": 9.6,
+                  "tierColor": "#186A3B",
                   "pace": null,
                   "paceNumber": null,
                   "anime": "914",
@@ -27971,7 +27971,7 @@
                 {
                   "title": "Onigashima Raid 20 - Remnants",
                   "fullTitle": "Remnants",
-                  "rating": 7.8,
+                  "rating": 7.7,
                   "tierColor": "#F4D03F",
                   "pace": "Pace 440",
                   "paceNumber": 440,
@@ -29191,7 +29191,7 @@
                 {
                   "title": "Onigashima 07 - My Bible",
                   "fullTitle": "My Bible",
-                  "rating": 8.6,
+                  "rating": 8.5,
                   "tierColor": "#28B463",
                   "pace": "Onigashima Paced 7",
                   "paceNumber": null,
@@ -29451,7 +29451,7 @@
                 {
                   "title": "Onigashima 13 - The Dream of Wano",
                   "fullTitle": "The Dream of Wano",
-                  "rating": 7.8,
+                  "rating": 7.7,
                   "tierColor": "#F4D03F",
                   "pace": "Onigashima Paced 13",
                   "paceNumber": null,
@@ -32836,7 +32836,7 @@
                 {
                   "title": "Egghead 12 - Escape Limit",
                   "fullTitle": "Escape Limit",
-                  "rating": 8.2,
+                  "rating": 8.1,
                   "tierColor": "#28B463",
                   "pace": "Pace 464",
                   "paceNumber": 464,

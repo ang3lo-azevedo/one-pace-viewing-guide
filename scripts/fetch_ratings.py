@@ -31,6 +31,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "src", "data", "data.json")
 SHOW_ID = 37854
 API_URL = f"https://seriesgraph.com/api/shows/{SHOW_ID}/season-ratings"
+LOG_API = "https://seriesgraph.com/api/shows/334601/season-ratings"
 LIVE_ACTION_API = "https://seriesgraph.com/api/shows/111110/season-ratings"
 IMDB_URL = "https://datasets.imdbws.com/title.ratings.tsv.gz"
 
@@ -151,6 +152,28 @@ def imdb_ratings(wanted):
         return {}
 
 
+def load_show_ratings(api_url):
+    """{(season, episode): rating} for a separate show on SeriesGraph, refreshed from IMDb."""
+    req = urllib.request.Request(api_url, headers={"User-Agent": "one-pace-guide/1.0"})
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        payload = json.load(resp)
+    ratings, tconst = {}, {}
+    for season in payload:
+        sn = season.get("season_number")
+        for ep in season.get("episodes", []):
+            key = (ep.get("season_number") or sn, ep.get("episode_number"))
+            r = ep.get("imdb_rating") or ep.get("vote_average")
+            if r:
+                ratings[key] = r
+            if ep.get("tconst"):
+                tconst[key] = ep["tconst"]
+    fresh = imdb_ratings(set(tconst.values()))
+    for k, t in tconst.items():
+        if t in fresh:
+            ratings[k] = fresh[t]
+    return ratings
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cache", help="Read the API response from a local JSON file instead of fetching.")
@@ -172,6 +195,15 @@ def main():
     updated = unchanged = skipped = 0
     big_changes = []
 
+    # One Piece Log: its own SeriesGraph page (TMDB 334601 / IMDb tt33992229), fetched before
+    # computing arc and saga averages because it is the default main route for Fish-Man Island.
+    try:
+        log_rating = load_show_ratings(LOG_API)
+        print(f"One Piece Log: {len(log_rating)} episodes rated from SeriesGraph")
+    except Exception as exc:
+        log_rating = {}
+        print(f"One Piece Log ratings skipped: {exc}", file=sys.stderr)
+
     shares = anime_shares(data, parse_anime)
     for saga in data["sagas"]:
         saga_vals = []
@@ -179,27 +211,44 @@ def main():
             node_vals = []
             for group in node["groups"]:
                 line = line_of(group, node)
-                # The `anime` field of Live Action entries points at the adapted
-                # One Piece anime episodes, but Netflix is a different show with its
-                # own ratings, so never remap those.
-                remappable = group["kind"] != "netflix"
+                # The `anime` field of Live Action and One Piece Log entries points at the
+                # adapted One Piece anime episodes, but both are separate shows with their
+                # own ratings, so never remap those to the original anime.
+                remappable = group["kind"] not in ("netflix", "log")
                 for ep in group["episodes"]:
-                    nums = [n for n in parse_anime(ep.get("anime")) if n in by_num] if remappable else []
-                    if nums:
-                        # Mean of the anime episodes' IMDb ratings, a split episode counting 1/N.
-                        w = {n: Decimal(1) / shares.get((line, n), 1) for n in nums}
-                        new = round1(sum(Decimal(str(by_num[n])) * w[n] for n in nums) / sum(w.values()))
-                        old = ep.get("rating")
-                        if old != new:
-                            updated += 1
-                            if old is not None and abs(old - new) >= 0.3:
-                                big_changes.append((abs(old - new), old, new, ep["title"][:40]))
+                    if group["kind"] == "log":
+                        m = re.match(r"Log (\d+)", ep.get("title") or "")
+                        r = log_rating.get((1, int(m.group(1)))) if m else None
+                        if r:
+                            new = round1(Decimal(str(r)))
+                            old = ep.get("rating")
+                            if old != new:
+                                updated += 1
+                                if old is not None and abs(old - new) >= 0.3:
+                                    big_changes.append((abs(old - new), old, new, ep["title"][:40]))
+                            else:
+                                unchanged += 1
+                            ep["rating"] = new
+                            ep["tierColor"] = tier_color(new)
                         else:
-                            unchanged += 1
-                        ep["rating"] = new
-                        ep["tierColor"] = tier_color(new)
+                            skipped += 1
                     else:
-                        skipped += 1
+                        nums = [n for n in parse_anime(ep.get("anime")) if n in by_num] if remappable else []
+                        if nums:
+                            # Mean of the anime episodes' IMDb ratings, a split episode counting 1/N.
+                            w = {n: Decimal(1) / shares.get((line, n), 1) for n in nums}
+                            new = round1(sum(Decimal(str(by_num[n])) * w[n] for n in nums) / sum(w.values()))
+                            old = ep.get("rating")
+                            if old != new:
+                                updated += 1
+                                if old is not None and abs(old - new) >= 0.3:
+                                    big_changes.append((abs(old - new), old, new, ep["title"][:40]))
+                            else:
+                                unchanged += 1
+                            ep["rating"] = new
+                            ep["tierColor"] = tier_color(new)
+                        else:
+                            skipped += 1
                     # Arc/saga ratings average every canon-route episode shown (One Pace,
                     # Onigashima Paced, Kuma Cut / Shaved Egghead, One Piece Log).
                     # Weighted by length, so a 35-minute release counts more than a 15-minute one.
@@ -215,21 +264,7 @@ def main():
 
     # Live Action: its own SeriesGraph page (TMDB 111110), matched by season and episode.
     try:
-        req = urllib.request.Request(LIVE_ACTION_API, headers={"User-Agent": "one-pace-guide/1.0"})
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            la = json.load(resp)
-        la_rating, la_tconst = {}, {}
-        for season in la:
-            for ep in season.get("episodes", []):
-                r = ep.get("imdb_rating") or ep.get("vote_average")
-                if r:
-                    la_rating[(ep.get("season_number") or season.get("season_number"), ep.get("episode_number"))] = r
-                if ep.get("tconst"):
-                    la_tconst[(ep.get("season_number") or season.get("season_number"), ep.get("episode_number"))] = ep["tconst"]
-        fresh = imdb_ratings(set(la_tconst.values()))
-        for k, t in la_tconst.items():
-            if t in fresh:
-                la_rating[k] = fresh[t]
+        la_rating = load_show_ratings(LIVE_ACTION_API)
         la_updated = 0
         for saga in data["sagas"]:
             for node in saga["nodes"]:

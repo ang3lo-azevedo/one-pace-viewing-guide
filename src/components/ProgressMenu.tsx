@@ -1,5 +1,6 @@
 import { Show, createSignal, onCleanup, onMount } from 'solid-js';
 import { clearAll, exportJSON, importJSON } from '../store/progress';
+import { exportRatings, importRatings } from '../store/trakt';
 
 /** Header menu for backing up and restoring local progress. */
 export default function ProgressMenu() {
@@ -14,7 +15,10 @@ export default function ProgressMenu() {
   onCleanup(() => document.removeEventListener('click', onDocClick));
 
   function doExport() {
-    const blob = new Blob([exportJSON()], { type: 'application/json' });
+    const payload = JSON.parse(exportJSON());
+    const ratings = exportRatings();
+    if (Object.keys(ratings).length) payload.ratings = ratings;
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -29,9 +33,16 @@ export default function ProgressMenu() {
     const file = input.files?.[0];
     if (!file) return;
     try {
+      const text = await file.text();
       const merge = confirm('Merge with your current progress? Click Cancel to REPLACE it instead.');
-      const n = importJSON(await file.text(), merge);
-      alert(`Imported ${n} watched episodes.`);
+      const n = importJSON(text, merge);
+      let r = 0;
+      try {
+        r = importRatings(JSON.parse(text)?.ratings, merge);
+      } catch {
+        /* ignore missing ratings */
+      }
+      alert(`Imported ${n} watched episodes${r ? ` and ${r} ratings` : ''}.`);
     } catch (err) {
       alert('Could not import that file: ' + (err as Error).message);
     } finally {

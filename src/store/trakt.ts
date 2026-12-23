@@ -58,9 +58,9 @@ const [trakt, setTrakt] = createStore<TraktState>(load());
 export { trakt };
 
 function persist() {
-  const { accessToken, refreshToken, expiresAt, username, name, avatar, lastSyncedAt, pacePlays } = trakt;
+  const { accessToken, refreshToken, expiresAt, username, name, avatar, lastSyncedAt, pacePlays, myRatings } = trakt;
   try {
-    localStorage.setItem(KEY, JSON.stringify({ accessToken, refreshToken, expiresAt, username, name, avatar, lastSyncedAt, pacePlays }));
+    localStorage.setItem(KEY, JSON.stringify({ accessToken, refreshToken, expiresAt, username, name, avatar, lastSyncedAt, pacePlays, myRatings }));
   } catch {
     /* ignore */
   }
@@ -508,10 +508,29 @@ export async function loadMyRatings(): Promise<void> {
     const rs = await traktFetch('/sync/ratings/seasons');
     if (rs.ok)
       for (const it of await rs.json()) if (it.season?.ids?.trakt && it.rating) mine[`season:${it.season.ids.trakt}`] = it.rating;
-    setTrakt('myRatings', mine);
+    // Merge with locally saved ratings so ratings for entries removed from Trakt (like One Pace) are never wiped.
+    setTrakt('myRatings', { ...trakt.myRatings, ...mine });
+    persist();
   } catch {
     /* ignore */
   }
+}
+
+/** Clean copy of locally saved ratings for JSON backup. */
+export function exportRatings(): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(trakt.myRatings)) if (typeof v === 'number' && v > 0) out[k] = v;
+  return out;
+}
+
+/** Restore ratings from a JSON backup (returns number of ratings imported). */
+export function importRatings(raw: unknown, merge = false): number {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return 0;
+  const clean: Record<string, number> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) if (typeof v === 'number' && v > 0 && v <= 10) clean[k] = v;
+  setTrakt('myRatings', merge ? { ...trakt.myRatings, ...clean } : clean);
+  persist();
+  return Object.keys(clean).length;
 }
 
 /** Rate an arc (its season of the One Pace show on Trakt) 1-10, or remove your rating with null. */
@@ -520,6 +539,7 @@ export async function rateSeason(seasonTraktId: number, rating: number | null): 
   const key = `season:${seasonTraktId}`;
   const prev = trakt.myRatings[key];
   setTrakt('myRatings', key, rating ?? undefined!);
+  persist();
   try {
     const item = { ...(rating == null ? {} : { rating }), ids: { trakt: seasonTraktId } };
     const r = await traktFetch(rating == null ? '/sync/ratings/remove' : '/sync/ratings', {
@@ -529,6 +549,7 @@ export async function rateSeason(seasonTraktId: number, rating: number | null): 
     if (!r.ok) throw new Error(`ratings ${r.status}`);
   } catch (e) {
     setTrakt('myRatings', key, prev ?? undefined!);
+    persist();
     setTrakt('lastMessage', 'Rating failed: ' + (e as Error).message);
   }
 }
@@ -546,6 +567,7 @@ export async function rateEpisode(ourId: string, rating: number | null): Promise
   const same = movie != null ? (map.fromMovie.get(movie) ?? [ourId]) : [ourId];
   const prev = trakt.myRatings[ourId];
   for (const id of same) setTrakt('myRatings', id, rating ?? undefined!);
+  persist();
   try {
     const item = { ...(rating == null ? {} : { rating }), ids: { trakt: (episode ?? movie)! } };
     const r = await traktFetch(rating == null ? '/sync/ratings/remove' : '/sync/ratings', {
@@ -555,6 +577,7 @@ export async function rateEpisode(ourId: string, rating: number | null): Promise
     if (!r.ok) throw new Error(`ratings ${r.status}`);
   } catch (e) {
     for (const id of same) setTrakt('myRatings', id, prev ?? undefined!);
+    persist();
     setTrakt('lastMessage', 'Rating failed: ' + (e as Error).message);
   }
 }
@@ -571,6 +594,7 @@ async function rateAnime(map: MapResult, eps: number[], rating: number | null): 
   };
   for (const t of eps) rating == null ? animeMine.delete(t) : animeMine.set(t, rating);
   apply();
+  persist();
   try {
     const items = eps.map((t) => ({ ...(rating == null ? {} : { rating }), ids: { trakt: t } }));
     const r = await traktFetch(rating == null ? '/sync/ratings/remove' : '/sync/ratings', {
@@ -581,6 +605,7 @@ async function rateAnime(map: MapResult, eps: number[], rating: number | null): 
   } catch (e) {
     for (const [t, v] of before) v == null ? animeMine.delete(t) : animeMine.set(t, v);
     apply();
+    persist();
     setTrakt('lastMessage', 'Rating failed: ' + (e as Error).message);
   }
 }

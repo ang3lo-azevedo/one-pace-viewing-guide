@@ -131,6 +131,9 @@ def main():
         sys.exit(0)
     try:
         pace = fetch(cid, PACE_SHOW)
+        if not any(s.get("number", 0) > 0 and s.get("episodes") for s in pace):
+            print("Trakt mapping skipped (one-pace returned no episodes)", file=sys.stderr)
+            sys.exit(0)
         anime = fetch(cid, ANIME_SHOW)
         live = fetch(cid, LIVE_SHOW)
         try:

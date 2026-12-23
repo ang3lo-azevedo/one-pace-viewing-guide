@@ -1,7 +1,7 @@
 import { For, Show, createSignal } from 'solid-js';
 import { myRatings } from '../lib/myRatings';
 import { fmtHours } from '../lib/stats';
-import { isConnected } from '../store/trakt';
+import { isConnected, trakt } from '../store/trakt';
 import { RATING_WORDS } from './EpisodeRow';
 import { revealEpisode } from '../lib/focus';
 import { flatEpisodes } from '../lib/guide';
@@ -22,7 +22,7 @@ export default function MyRatings() {
   };
 
   return (
-    <Show when={isConnected()}>
+    <Show when={isConnected() || Object.keys(trakt.myRatings).length > 0}>
       <div class="card overflow-hidden" data-open-key={open() ? 'my-ratings' : undefined} data-open-title="Your ratings">
         <button
           class="flex w-full items-center gap-2 px-4 py-3 text-left hover:bg-sea-100 dark:hover:bg-sea-800/40"

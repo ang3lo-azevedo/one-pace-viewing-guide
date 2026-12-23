@@ -64,6 +64,45 @@ for (const saga of guide.sagas)
     node.groups = node.groups.map((g, i) => ({ g, i })).sort((x, y) => late(x.g) - late(y.g) || x.i - y.i).map((x) => x.g);
   }
 
+// Recompute arc and saga ratings for sagas with interchangeable canon versions (Fish-Man Island,
+// Adventures of the Straw Hats, Wano, Egghead) so switching versions updates the displayed ratings.
+const weightedRating = (eps: Episode[], key: 'rating' | 'traktRating'): number | null => {
+  let sum = 0;
+  let total = 0;
+  for (const ep of eps) {
+    const r = ep[key];
+    if (r == null) continue;
+    const w = ep.runtime || 24;
+    sum += r * w;
+    total += w;
+  }
+  return total ? Math.round((sum / total) * 10 + 1e-9) / 10 : null;
+};
+for (const saga of guide.sagas) {
+  const hasCanonVersion = saga.nodes.some((n) =>
+    n.groups.some((g) => g.version && versionSet.get(g.version.split(':')[0])?.canon),
+  );
+  if (!hasCanonVersion) continue;
+  const sagaCanon: Episode[] = [];
+  for (const node of saga.nodes) {
+    const canon = node.groups.flatMap((g) => g.episodes.filter((e) => e.canon));
+    if (!canon.length) continue;
+    sagaCanon.push(...canon);
+    if (node.groups.some((g) => g.version && versionSet.get(g.version.split(':')[0])?.canon)) {
+      const r = weightedRating(canon, 'rating');
+      const tr = weightedRating(canon, 'traktRating');
+      if (r != null) node.rating = r;
+      if (tr != null) node.traktRating = tr;
+    }
+  }
+  if (sagaCanon.length) {
+    const r = weightedRating(sagaCanon, 'rating');
+    const tr = weightedRating(sagaCanon, 'traktRating');
+    if (r != null) saga.rating = r;
+    if (tr != null) saga.traktRating = tr;
+  }
+}
+
 // The Adventures of the Straw Hats, both versions: the One Pace cut comes second, as a check
 // of what the manga has.
 if (versionChoice.adventures === 'both')

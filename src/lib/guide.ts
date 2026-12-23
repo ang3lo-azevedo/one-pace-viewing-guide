@@ -46,11 +46,6 @@ for (const saga of guide.sagas)
     }
     for (const group of node.groups) {
       if (!group.version) continue;
-      const setKey = group.version.split(':')[0];
-      if (versionSet.get(setKey)?.filler && versionChoice[setKey] === 'skip') {
-        group.skipped = true;
-        continue;
-      }
       const alt = isAltVersion(group.version);
       group.isAlternative = alt;
       if (!group.afterEpisode) {
@@ -58,7 +53,7 @@ for (const saga of guide.sagas)
         group.defaultOpen = !alt;
       }
       // Sets like Fish-Man Island are canon whichever version you watch.
-      if (versionSet.get(setKey)?.canon) for (const ep of group.episodes) ep.canon = !alt;
+      if (versionSet.get(group.version.split(':')[0])?.canon) for (const ep of group.episodes) ep.canon = !alt;
     }
   }
 // The picked version comes first in its arc (stable, so everything else keeps its order).

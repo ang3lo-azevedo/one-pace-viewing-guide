@@ -38,6 +38,12 @@ export const firstPartFixed = (epId: string): boolean => isWatched(epId) || incl
 /** When you pause it ("22:33"). */
 export const pauseTime = (epId: string) => flatById.get(epId)?.ep.notes?.find((n) => PAUSE.test(n))?.match(/\d+:\d+/)?.[0] ?? 'the pause';
 
+/** Whole minutes watched up to the pause (e.g. "19:53" -> 19), or 0 if no timestamp is listed. */
+export function pauseMinutes(epId: string): number {
+  const m = pauseTime(epId).match(/^(\d+):(\d+)$/);
+  return m ? +m[1] : 0;
+}
+
 const anchorOf = new Map([...inlineAfter].flatMap(([id, after]) => after.map((f) => [f.ep.id, id] as const)));
 
 /** The paused episode this one is watched inside of, if any. */

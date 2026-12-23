@@ -2,7 +2,8 @@ import { createMemo } from 'solid-js';
 import { displayOrder, flatById, guide, type FlatEpisode } from './guide';
 import { nodeKeyOf, orderedEntries, sagaKeyOf } from './layout';
 import { episodeIncluded } from './filter';
-import { isWatched, watchedAt } from '../store/progress';
+import { isWatched, progress, UNKNOWN, watchedAt } from '../store/progress';
+import { pauseMinutes } from './pause';
 import { prefs } from '../store/prefs';
 import { trakt } from '../store/trakt';
 import { measurePace, realPlays, watchedSince, type Play } from './pace';
@@ -100,14 +101,12 @@ export const stats = createMemo(() => {
   const perSaga: Record<string, Progress> = {};
   const perNode: Record<string, Progress> = {};
   const perGroup: Record<string, Progress> = {};
-  const bump = (rec: Record<string, Progress>, key: string, done: boolean, min: number) => {
+  const bump = (rec: Record<string, Progress>, key: string, done: boolean, min: number, minDone = done ? min : 0) => {
     const p = (rec[key] ??= { watched: 0, total: 0, minDone: 0, minTotal: 0, pct: 0 });
     p.total++;
     p.minTotal += min;
-    if (done) {
-      p.watched++;
-      p.minDone += min;
-    }
+    p.minDone += minDone;
+    if (done) p.watched++;
   };
 
   let selWatched = 0;
@@ -153,6 +152,10 @@ export const stats = createMemo(() => {
     if (isAlternativeEntry(f)) continue;
     const done = isDone(f.ep.id);
     const min = minutesOf(f);
+    // Paused mid-way: count the first part (up to the pause timestamp) toward watched time & today.
+    const halfAt = !done ? progress.half[f.ep.id] : undefined;
+    const partMin = halfAt != null ? Math.min(min, pauseMinutes(f.ep.id)) : 0;
+    const partT = halfAt != null && halfAt > UNKNOWN ? halfAt : null;
 
     if (f.ep.canon) {
       canonTotal++;
@@ -165,6 +168,9 @@ export const stats = createMemo(() => {
         if (tc) canonPlays.push({ t: tc, min });
         for (const n of numbers(f.ep.anime)) animeSeen.add(n);
         for (const n of numbers(f.ep.chapters)) chaptersSeen.add(n);
+      } else if (partMin > 0) {
+        canonMinWatched += partMin;
+        if (partT) canonPlays.push({ t: partT, min: partMin });
       }
     }
 
@@ -172,7 +178,7 @@ export const stats = createMemo(() => {
     if (cat && extras[cat]) {
       extras[cat].total++;
       if (done) extras[cat].watched++;
-      else extras[cat].minLeft += min;
+      else extras[cat].minLeft += min - partMin;
     }
 
     if (!episodeIncluded(f.ep, f.group, f.node)) continue;
@@ -183,6 +189,8 @@ export const stats = createMemo(() => {
       if (done) {
         kind.watched++;
         kind.minWatched += min;
+      } else if (partMin > 0) {
+        kind.minWatched += partMin;
       }
     }
     selTotal++;
@@ -193,10 +201,16 @@ export const stats = createMemo(() => {
       selMinWatched += min;
       const t = watchedAt(f.ep.id);
       if (t) localPlays.push({ t, min });
-    } else if (min > 0) remaining.push({ f, min });
-    bump(perSaga, sagaKeyOf(f), done, min);
-    bump(perNode, nodeKeyOf(f), done, min);
-    bump(perGroup, f.group.uid, done, min);
+    } else {
+      if (partMin > 0) {
+        selMinWatched += partMin;
+        if (partT) localPlays.push({ t: partT, min: partMin });
+      }
+      if (min - partMin > 0) remaining.push({ f, min: min - partMin });
+    }
+    bump(perSaga, sagaKeyOf(f), done, min, done ? min : partMin);
+    bump(perNode, nodeKeyOf(f), done, min, done ? min : partMin);
+    bump(perGroup, f.group.uid, done, min, done ? min : partMin);
   }
   for (const rec of [perSaga, perNode, perGroup])
     for (const p of Object.values(rec)) p.pct = p.minTotal ? (p.minDone / p.minTotal) * 100 : pct(p.watched, p.total);
@@ -440,16 +454,25 @@ export function watchSpan(ids: string[]): WatchSpan | null {
   let last = 0;
   let timed = 0;
   let watched = 0;
+  let halfTimed = false;
   for (const id of ids) {
-    if (!isWatched(id)) continue;
-    watched++;
-    const t = watchedAt(id);
-    if (t == null) continue;
-    timed++;
-    if (t < first) first = t;
-    if (t > last) last = t;
+    if (isWatched(id)) {
+      watched++;
+      const t = watchedAt(id);
+      if (t == null) continue;
+      timed++;
+      if (t < first) first = t;
+      if (t > last) last = t;
+    } else {
+      const h = progress.half[id];
+      if (h != null && h > UNKNOWN) {
+        halfTimed = true;
+        if (h < first) first = h;
+        if (h > last) last = h;
+      }
+    }
   }
-  return timed ? { first, last, timed, watched } : null;
+  return timed || halfTimed ? { first, last, timed, watched } : null;
 }
 
 /** Info line part: when you watched an arc, saga or section ("Watched 3–12 Jan"). */

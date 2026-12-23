@@ -39,6 +39,12 @@ export function starTitle(ep: Episode, kind?: string): string | undefined {
 /** The Trakt page behind the Trakt rating. */
 export function traktHref(ep: Episode): string | null {
   if (ep.traktMovie) return `https://trakt.tv/movies/${ep.traktMovie.slug}`;
+  if (ep.traktRatingFrom === 'log') {
+    const m = ep.title.match(/Log (\d+)/);
+    return m
+      ? `https://trakt.tv/shows/one-piece-log-fish-man-island-saga/seasons/1/episodes/${+m[1]}`
+      : 'https://trakt.tv/shows/one-piece-log-fish-man-island-saga';
+  }
   const t = ep.traktEpisode;
   // Rated from the anime: open the first anime episode it covers.
   const a = ep.traktAnime?.[0];
@@ -49,6 +55,8 @@ export function traktHref(ep: Episode): string | null {
 
 /** Tooltip for the Trakt rating. */
 export function traktTitle(ep: Episode): string {
+  if (ep.traktRatingFrom === 'log')
+    return `Trakt rating ${ep.traktRating} (One Piece Log, ${ep.traktVotes} vote${ep.traktVotes === 1 ? '' : 's'}). Open on Trakt`;
   return ep.traktRatingFrom === 'anime'
     ? `Trakt rating ${ep.traktRating}: the original anime episodes this covers (${ep.traktVotes} votes). Open on Trakt`
     : `Trakt rating ${ep.traktRating} (${ep.traktVotes} vote${ep.traktVotes === 1 ? '' : 's'}). Open on Trakt`;

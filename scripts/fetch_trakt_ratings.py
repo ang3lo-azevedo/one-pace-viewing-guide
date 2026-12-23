@@ -35,6 +35,7 @@ PACE_SHOW = "one-pace"
 ANIME_SHOW = "one-piece"
 LIVE_SHOW = "one-piece-2023"  # Netflix Live Action
 REMAKE_SHOW = "the-one-piece"  # THE ONE PIECE, the WIT Studio remake on Netflix
+LOG_SHOW = "one-piece-log-fish-man-island-saga"  # One Piece Log: Fish-Man Island Saga
 # Fewer votes than this on Trakt and the rating comes from the anime episodes instead.
 MIN_VOTES = 10
 # Kinds that are not anime episodes (or have their own Trakt entry).
@@ -136,6 +137,10 @@ def main():
             remake = fetch(cid, REMAKE_SHOW)
         except Exception:
             remake = []
+        try:
+            log_show = fetch(cid, LOG_SHOW)
+        except Exception:
+            log_show = []
     except Exception as exc:
         print(f"Trakt mapping skipped (fetch failed): {exc}", file=sys.stderr)
         sys.exit(0)
@@ -317,6 +322,22 @@ def main():
             e["traktVotes"] = int(info["votes"])
         films += 1
 
+    # ---- ratings from One Piece Log -----------------------------------------
+    # One Piece Log keeps `traktAnime` for watched sync against the original anime, but its
+    # Trakt rating and link come from the One Piece Log show itself.
+    log_eps = {e["number"]: e for se in log_show if se["number"] == 1 for e in se.get("episodes", [])}
+    log_rated = 0
+    for e, g in entries:
+        if g["kind"] != "log":
+            continue
+        m = re.match(r"Log (\d+)", e.get("title") or "")
+        te = log_eps.get(int(m.group(1))) if m else None
+        if te and te.get("rating") and te.get("votes"):
+            e["traktRating"] = round(float(te["rating"]), 1)
+            e["traktVotes"] = int(te["votes"])
+            e["traktRatingFrom"] = "log"
+            log_rated += 1
+
     # ---- ratings from the anime ---------------------------------------------------
     # Few people rate One Pace episodes on Trakt. Entries without a Trakt rating of their own
     # get the vote-weighted rating of the original anime episodes they cover.
@@ -326,7 +347,7 @@ def main():
     line_by_ep = {e["id"]: line_of(g, n) for s in data["sagas"] for n in s["nodes"] for g in n["groups"] for e in g["episodes"]}
     from_anime = 0
     for e, g in entries:
-        if g["kind"] in NO_ANIME_SYNC or "traktMovie" in e or e.get("traktVotes", 0) >= MIN_VOTES:
+        if g["kind"] in NO_ANIME_SYNC or g["kind"] == "log" or "traktMovie" in e or e.get("traktVotes", 0) >= MIN_VOTES:
             continue
         line = line_by_ep[e["id"]]
         eps = [(n, anime_eps[n]) for n in anime_numbers(e.get("anime")) if n in anime_eps]
@@ -388,7 +409,8 @@ def main():
     missing = [e["title"] for e, _ in releases if e["id"] not in match]
     print(f"Trakt: {len(match)}/{len(releases)} One Pace releases mapped, {rated} with ratings, "
           f"{cuts} community cuts mapped to the original anime, {films} movies/specials, "
-          f"{live_mapped} Live Action and remake episodes, {from_anime} rated from the anime episodes they cover, {arcs_rated} arcs")
+          f"{live_mapped} Live Action and remake episodes, {log_rated} One Piece Log rated, "
+          f"{from_anime} rated from the anime episodes they cover, {arcs_rated} arcs")
     if missing:
         print("  unmapped:", "; ".join(t[:30] for t in missing))
 

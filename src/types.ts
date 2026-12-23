@@ -49,8 +49,8 @@ export interface Episode {
   clip?: string;
   /** IMDb vote count behind the star of a film or special (fetch_imdb_ratings.py). */
   imdbVotes?: number;
-  /** "anime" when the Trakt rating is the vote-weighted rating of the anime episodes covered. */
-  traktRatingFrom?: 'anime';
+  /** "anime" when the Trakt rating is the vote-weighted rating of the anime episodes covered; "log" for One Piece Log. */
+  traktRatingFrom?: 'anime' | 'log';
   /** Where this episode lives on the Trakt One Pace show. */
   /** Trakt episode; `show` is set when it is not the One Pace show (e.g. the Live Action). */
   traktEpisode?: { season: number; number: number; trakt: number; show?: string };

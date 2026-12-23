@@ -6,9 +6,9 @@ import type { GuideNode } from '../types';
 
 export interface ArcScore {
   node: GuideNode;
-  /** Your rating of the arc: the one you gave its season on Trakt, or your episode average. */
+  /** Your rating of the arc (the one you gave its season on Trakt). */
   rating: number;
-  /** True when you rated the arc itself (not only its episodes). */
+  /** True when you rated the arc itself on Trakt. */
   direct: boolean;
   /** Episodes of the arc you rated. */
   count: number;
@@ -73,10 +73,10 @@ export const myRatings = createMemo(() => {
   }
   const arcs: ArcScore[] = [];
   for (const { node, main, all } of byArc.values()) {
-    const fromEps = weighted(main, own) ?? weighted(all, own);
     const season = node.traktSeason?.trakt ? mine[`season:${node.traktSeason.trakt}`] : undefined;
-    if (season) arcs.push({ node, rating: season, direct: true, count: fromEps?.count ?? 0 });
-    else if (fromEps) arcs.push({ node, rating: fromEps.avg, direct: false, count: fromEps.count });
+    if (!season) continue;
+    const fromEps = weighted(main, own) ?? weighted(all, own);
+    arcs.push({ node, rating: season, direct: true, count: fromEps?.count ?? 0 });
   }
   arcs.sort((a, b) => b.rating - a.rating || b.count - a.count);
   const tiers: Tier[] = TIERS.map((t) => ({ ...t, arcs: [] }));

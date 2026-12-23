@@ -100,11 +100,7 @@ export default function MyRatings() {
                             {(a) => (
                               <button
                                 class="inline-flex items-center gap-1.5 rounded-md border border-sea-200 bg-white px-2 py-1 text-xs font-semibold text-sea-700 hover:border-accent-400 dark:border-sea-700 dark:bg-sea-900 dark:text-sea-200"
-                                title={
-                                  a.direct
-                                    ? `You rated ${a.node.title} ${a.rating} on Trakt (${word(a.rating)}). Click to go to the arc.`
-                                    : `Your average over the ${a.count} ${a.count === 1 ? 'episode' : 'episodes'} you rated in ${a.node.title}. Rate the arc itself on Trakt to set it. Click to go to the arc.`
-                                }
+                                title={`You rated ${a.node.title} ${a.rating} on Trakt (${word(a.rating)}). Click to go to the arc.`}
                                 onClick={() => goTo(a.node.uid)}
                               >
                                 {a.node.title.replace(/ Arc$/, '')}
@@ -118,7 +114,7 @@ export default function MyRatings() {
                   </For>
                 </div>
                 <p class="mt-2 text-[11px] text-sea-500 dark:text-sea-400">
-                  An arc uses the rating you gave it on Trakt, otherwise the average of your episode ratings in it. Only arcs you rated are listed.
+                  Only arcs you rated on Trakt are listed.
                 </p>
               </div>
             </Show>

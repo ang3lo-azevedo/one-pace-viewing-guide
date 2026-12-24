@@ -17362,7 +17362,10 @@
                   "anime": "TV Special 08",
                   "chapters": "597 Timeskip",
                   "meta": "One Pace Post-War 08 • Anime 513–516 (TV Special 08) • Ch. 595–597",
-                  "description": "Covers the crew's training during the two-year time skip. Warning: the final few minutes contain spoilers for later arcs, so stop before the ending.",
+                  "description": "Covers the crew's training during the two-year time skip.",
+                  "notes": [
+                    "**Spoiler Warning:** **Skip the last 3 minutes** (they contain spoilers for later arcs)."
+                  ],
                   "links": {
                     "onepace": "https://onepace.net/en/watch#post-war-08",
                     "stremio": "https://web.stremio.com/#/detail/series/onepace/PW_8",
@@ -17390,6 +17393,7 @@
                   "traktVotes": 464,
                   "runtime": 60,
                   "runtimeSource": "onepace",
+                  "skipMinutes": 3,
                   "released": "2014-08-30",
                   "stremioAddons": {
                     "e6ip": "pp_onepacee/PW_8"

@@ -1,7 +1,7 @@
 import { createMemo } from 'solid-js';
 import type { Episode, Group, GuideNode, Saga } from '../types';
 import { extraCategory, flatById, guide } from './guide';
-import { LIVE_ACTION_UID, isFinalSaga, liveActionTarget, sectionArc, sectionId } from './layout';
+import { isFinalSaga, liveActionMove, sectionArc, sectionId, type LiveActionMove } from './layout';
 import { prefs } from '../store/prefs';
 import { isWatched } from '../store/progress';
 
@@ -63,8 +63,7 @@ export function onlyIncluded(ids: string[]): string[] {
 export const visibleSagas = createMemo<FilteredSaga[]>(() => {
   const q = prefs.search.trim().toLowerCase();
   const { tierMin, sagaId, hideWatched } = prefs;
-  const target = liveActionTarget();
-  const liveAction: FilteredGroup[] = [];
+  const liveActionBuckets = new Map<string, { move: LiveActionMove; groups: FilteredGroup[] }>();
 
   const keep = (ep: Episode, group: Group, node: GuideNode) =>
     episodeIncluded(ep, group, node) &&
@@ -80,29 +79,46 @@ export const visibleSagas = createMemo<FilteredSaga[]>(() => {
       for (const group of node.groups) {
         const eps = group.episodes.filter((ep) => keep(ep, group, node));
         if (!eps.length) continue;
-        // Live Action moved to one place: collect it instead of showing it in this arc.
-        if (target && group.kind === 'netflix') liveAction.push({ ...group, episodes: eps, afterEpisode: undefined });
-        else groups.push({ ...group, episodes: eps });
+        // Live Action moved (all together or by season once safe): collect into its target bucket.
+        if (group.kind === 'netflix') {
+          const byTarget = new Map<string, { move: LiveActionMove; eps: Episode[] }>();
+          const stay: Episode[] = [];
+          for (const ep of eps) {
+            const move = liveActionMove(ep);
+            if (!move) stay.push(ep);
+            else {
+              const b = byTarget.get(move.uid) ?? { move, eps: [] };
+              b.eps.push(ep);
+              byTarget.set(move.uid, b);
+            }
+          }
+          for (const { move, eps: movedEps } of byTarget.values()) {
+            const bucket = liveActionBuckets.get(move.uid) ?? { move, groups: [] };
+            bucket.groups.push({ ...group, episodes: movedEps, afterEpisode: undefined });
+            liveActionBuckets.set(move.uid, bucket);
+          }
+          if (stay.length) groups.push({ ...group, episodes: stay });
+        } else groups.push({ ...group, episodes: eps });
       }
       if (groups.length) nodes.push({ ...node, groups });
     }
     sagas.push({ saga, nodes });
   }
 
-  if (target && liveAction.length) {
-    const host = sagas.find((x) => x.saga.id === target.saga.id)!;
-    const at = host.nodes.findIndex((n) => n.uid === target.node.uid);
+  for (const { move, groups } of liveActionBuckets.values()) {
+    const host = sagas.find((x) => x.saga.id === move.saga.id)!;
+    const at = host.nodes.findIndex((n) => n.uid === move.node.uid);
     const node: FilteredNode = {
-      id: 'live-action',
-      uid: LIVE_ACTION_UID,
+      id: move.uid,
+      uid: move.uid,
       type: 'liveaction',
-      title: 'ONE PIECE Live Action (Netflix)',
+      title: move.title,
       rating: null,
       pace: null,
       anime: null,
       chapters: null,
       isAlternative: false,
-      groups: liveAction,
+      groups,
     };
     host.nodes.splice(at >= 0 ? at + 1 : host.nodes.length, 0, node);
   }

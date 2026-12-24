@@ -101,8 +101,10 @@ export function LiveActionPicker() {
       onPick={(v) => setPrefs('liveActionPlacement', v)}
       options={[
         { value: 'arc', label: 'Next to each arc' },
+        { value: 'safe', label: 'When safe (by season)', title: 'Season 1 after Post-Enies Lobby, Season 2 after Dressrosa' },
         { value: 'post-enies-lobby-arc', label: 'After Post-Enies Lobby' },
-        { value: 'thriller-bark-arc', label: 'After Thriller Bark', title: 'Safest' },
+        { value: 'thriller-bark-arc', label: 'After Thriller Bark' },
+        { value: 'dressrosa-arc', label: 'After Dressrosa', title: 'All together, safest' },
       ]}
     />
   );

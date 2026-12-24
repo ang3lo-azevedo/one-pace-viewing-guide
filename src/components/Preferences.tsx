@@ -246,10 +246,12 @@ export default function Preferences() {
                 onPick={(v) => setPrefs('liveActionPlacement', v)}
                 options={[
                   { value: 'arc', label: 'Next to each arc', title: 'Watch each episode where the guide places it (some reveal things early)' },
+                  { value: 'safe', label: 'When safe (by season)', title: 'Season 1 after Post-Enies Lobby, Season 2 after Dressrosa' },
                   { value: 'post-enies-lobby-arc', label: 'After Post-Enies Lobby', title: 'Watch it all once the earlier reveals are covered' },
                   { value: 'thriller-bark-arc', label: 'After Thriller Bark' },
+                  { value: 'dressrosa-arc', label: 'After Dressrosa' },
                 ]}
-                hint="After Thriller Bark is the safest: some episodes show things the anime only reveals by then."
+                hint="When safe (by season) puts Season 1 after Post-Enies Lobby and Season 2 after Dressrosa, so you can watch each season with no early reveals."
               />
               <Choice<boolean>
                 label="Final Saga"

@@ -8,7 +8,7 @@ const KEY = 'op-prefs-v1';
 export type StremioAddon = 'arl' | 'e6ip';
 export type StreamSource = 'onepace' | 'stremio' | 'netflix' | 'crunchyroll';
 export type Theme = 'dark' | 'light' | 'system';
-export type LiveActionPlacement = 'arc' | 'post-enies-lobby-arc' | 'thriller-bark-arc';
+export type LiveActionPlacement = 'arc' | 'safe' | 'post-enies-lobby-arc' | 'thriller-bark-arc' | 'dressrosa-arc';
 import type { ExtraCategory } from '../lib/guide';
 export type { ExtraCategory };
 

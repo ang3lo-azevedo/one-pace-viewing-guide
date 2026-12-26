@@ -4,6 +4,7 @@ import { isConnected, rateEpisode, rateSeason, trakt } from '../store/trakt';
 import { config } from '../config';
 import { RATING_WORDS } from './EpisodeRow';
 import { traktHref, traktTitle } from '../lib/ratingLinks';
+import { weightedEpisodeAvg } from '../lib/myRatings';
 import type { Episode } from '../types';
 
 /**
@@ -31,12 +32,11 @@ export default function SectionTrakt(props: {
     (props.entry && traktHref(props.entry)) ||
     (props.season ? `https://trakt.tv/shows/${config.traktShowSlug}/seasons/${props.season.number}` : `https://trakt.tv/shows/${config.traktShowSlug}`);
   const stop = (e: MouseEvent) => e.stopPropagation();
-  // Your own ratings of the arc's episodes, averaged: the default when you rate the arc.
+  // Your own ratings of the arc's episodes (runtime-weighted, matching the tier list): the default when you rate the arc.
   const suggestion = () => {
-    const mine = (props.episodeIds ?? []).map((id) => trakt.myRatings[id]).filter((r): r is number => !!r);
-    if (!mine.length) return null;
-    const avg = mine.reduce((a, b) => a + b, 0) / mine.length;
-    return { value: Math.min(10, Math.max(1, Math.round(avg))), avg, count: mine.length };
+    const w = weightedEpisodeAvg(props.episodeIds ?? [], props.what === 'arc');
+    if (!w) return null;
+    return { value: Math.min(10, Math.max(1, Math.round(w.avg))), avg: w.avg, count: w.count };
   };
   return (
     <Show when={prefs.ratingsShown !== 'seriesgraph'}>
@@ -56,7 +56,7 @@ export default function SectionTrakt(props: {
         {(sg) => (
           <span
             class="inline-flex shrink-0 items-center whitespace-nowrap rounded-md border border-[#ed1c24] bg-[#ed1c24]/15 px-1.5 py-[3px] text-[11px] font-semibold leading-none text-[#ed1c24] dark:text-[#ff5a5f]"
-            title={`Your average rating of the ${sg().count} episode${sg().count === 1 ? '' : 's'} you rated in this ${props.what}`}
+            title={`Your average rating of the ${sg().count} episode${sg().count === 1 ? '' : 's'} you rated in this ${props.what} (weighted by length)`}
             onClick={stop}
           >
             ♥ {sg().count === 1 ? sg().avg : sg().avg.toFixed(1)}

@@ -1,5 +1,5 @@
 import { createMemo } from 'solid-js';
-import { extraCategory, flatEpisodes, type FlatEpisode } from './guide';
+import { extraCategory, flatById, flatEpisodes, type FlatEpisode } from './guide';
 import { minutesOf } from './stats';
 import { trakt } from '../store/trakt';
 import type { GuideNode } from '../types';
@@ -45,6 +45,21 @@ function weighted(list: FlatEpisode[], rating: (f: FlatEpisode) => number | unde
     count++;
   }
   return min ? { avg: sum / min, min, count } : null;
+}
+
+/**
+ * Runtime-weighted average of your Trakt ratings over a list of episode ids.
+ * When `mainOnly` is true (used for arcs), prefers main-route episodes so it matches the tier list.
+ */
+export function weightedEpisodeAvg(ids: string[], mainOnly = false) {
+  const mine = trakt.myRatings;
+  const all = ids.map((id) => flatById.get(id)).filter((f): f is FlatEpisode => !!f);
+  if (mainOnly) {
+    const main = all.filter((f) => extraCategory(f.group, f.node) == null);
+    const hit = weighted(main, (f) => mine[f.ep.id]);
+    if (hit) return hit;
+  }
+  return weighted(all, (f) => mine[f.ep.id]);
 }
 
 export const myRatings = createMemo(() => {

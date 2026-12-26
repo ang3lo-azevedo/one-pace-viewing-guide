@@ -20263,6 +20263,66 @@
           "traktRating": 8.8
         },
         {
+          "id": "special-episode-of-luffy",
+          "type": "special",
+          "title": "TV Special 06: Episode of Luffy",
+          "rating": 7.0,
+          "pace": null,
+          "anime": null,
+          "chapters": null,
+          "isAlternative": false,
+          "groups": [
+            {
+              "id": "special-episode-of-luffy-main",
+              "label": "TV Special 06: Episode of Luffy",
+              "kind": "special",
+              "canonPath": false,
+              "isAlternative": false,
+              "defaultOpen": true,
+              "rating": 7.5,
+              "notes": [],
+              "episodes": [
+                {
+                  "title": "TV Special 06: Episode of Luffy (2012)",
+                  "fullTitle": "One Piece: Episode of Luffy - Hand Island Adventure",
+                  "rating": 7.0,
+                  "tierColor": "#F4D03F",
+                  "pace": null,
+                  "paceNumber": null,
+                  "anime": "TV Special 06",
+                  "chapters": null,
+                  "meta": "TV Special 06 • 2012",
+                  "description": "2012 TV special featuring an original New World side story on Hand Island plus newly animated flashbacks to Luffy's early adventures (Skippable, non-canon).",
+                  "links": {
+                    "onepace": null,
+                    "stremio": "https://web.stremio.com/#/detail/movie/tt3354344/tt3354344",
+                    "netflix": null,
+                    "mega": null,
+                    "drive": null,
+                    "nyaa": null,
+                    "other": null
+                  },
+                  "canon": false,
+                  "id": "special-episode-of-luffy-main:/detail/movie/tt3354344/tt3354344",
+                  "nonCanon": true,
+                  "imdbVotes": 1519,
+                  "traktMovie": {
+                    "slug": "one-piece-episode-of-luffy-hand-island-adventure-2012",
+                    "trakt": 109594,
+                    "imdb": "tt3354344"
+                  },
+                  "traktRating": 7.5,
+                  "traktVotes": 224,
+                  "released": "2012-12-15",
+                  "runtime": 102,
+                  "runtimeSource": "trakt"
+                }
+              ]
+            }
+          ],
+          "traktRating": 7.5
+        },
+        {
           "id": "filler-z-s-ambition",
           "type": "filler",
           "title": "Filler: Z's Ambition",
@@ -23454,9 +23514,9 @@
                   "tierColor": "#F39C12",
                   "pace": null,
                   "paceNumber": null,
-                  "anime": "Special",
+                  "anime": "TV Special 10",
                   "chapters": null,
-                  "meta": "TV Special",
+                  "meta": "TV Special 10 • 2015",
                   "description": "Optional post-timeskip TV special featuring a comedic earlier foe (Skippable, non-canon).",
                   "links": {
                     "onepace": null,
@@ -23514,9 +23574,9 @@
                   "tierColor": "#F39C12",
                   "pace": null,
                   "paceNumber": null,
-                  "anime": "Special",
+                  "anime": "TV Special 11",
                   "chapters": null,
-                  "meta": "TV Special • Film Gold Prequel",
+                  "meta": "TV Special 11 • Film Gold Prequel",
                   "description": "Feature-length TV special prequel leading into Film Gold (Skippable, non-canon).",
                   "links": {
                     "onepace": null,

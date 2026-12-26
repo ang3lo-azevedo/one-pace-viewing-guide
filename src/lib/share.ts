@@ -1,5 +1,5 @@
-import { extraCategory, flatEpisodes, guide, type FlatEpisode } from './guide';
-import { minutesOf, stats } from './stats';
+import { extraCategory, flatEpisodes, guide, splitTitle, type FlatEpisode } from './guide';
+import { animeMinutes, fmtDate, fmtDateRange, fmtHours, fmtSpan, minutesOf, stats } from './stats';
 import { myRatings } from './myRatings';
 import { isWatched, progress } from '../store/progress';
 import { trakt } from '../store/trakt';
@@ -20,12 +20,17 @@ export interface SharedSnapshot {
   h?: Record<string, number>;
   /** Trakt ratings: episode id or "season:<trakt id>" -> 1-10. */
   r?: Record<string, number>;
-  /** Selection settings so the recipient sees the same scope/versions. */
+  /** Selection & journey settings so the recipient sees the same scope/versions. */
   p?: {
     canonOnly?: boolean;
     hideNonCanon?: boolean;
     hiddenExtras?: string[];
     versions?: Record<string, string>;
+    liveActionPlacement?: string;
+    splitFinalSaga?: boolean;
+    goalDate?: string | null;
+    goalName?: string | null;
+    goalScope?: 'canon' | 'all';
   };
 }
 
@@ -96,6 +101,11 @@ export function buildSnapshot(name?: string): SharedSnapshot {
       hideNonCanon: prefs.hideNonCanon,
       hiddenExtras: [...prefs.hiddenExtras],
       versions: { ...prefs.versions },
+      liveActionPlacement: prefs.liveActionPlacement,
+      splitFinalSaga: prefs.splitFinalSaga,
+      goalDate: prefs.goalDate,
+      goalName: prefs.goalName,
+      goalScope: prefs.goalScope,
     },
   };
 }
@@ -213,6 +223,24 @@ export function computeSnapshotStats(snap: SharedSnapshot) {
   let first = Infinity;
   let last = 0;
 
+  const animeSeen = new Set<number>();
+  const chaptersSeen = new Set<number>();
+  const parseNums = (text: string | null) => {
+    if (!text) return [] as number[];
+    const out: number[] = [];
+    for (const part of text.replace(/[–—]/g, '-').split(/[,/]/)) {
+      const p = part.trim();
+      const range = p.match(/^(\d+)\s*-\s*(\d+)$/);
+      if (range) {
+        const a = +range[1];
+        const b = +range[2];
+        if (b >= a && b - a < 80) for (let n = a; n <= b; n++) out.push(n);
+      } else if (/^\d+$/.test(p)) out.push(+p);
+    }
+    return out;
+  };
+  let canonMinSeen = 0;
+
   for (const f of flatEpisodes) {
     const isAlt = f.group.isAlternative || f.node.isAlternative;
     const done = watchedSet.has(f.ep.id);
@@ -240,9 +268,13 @@ export function computeSnapshotStats(snap: SharedSnapshot) {
       if (done) {
         canonWatched++;
         canonMinDone += min;
+        canonMinSeen += min;
+        for (const n of parseNums(f.ep.anime)) animeSeen.add(n);
+        for (const n of parseNums(f.ep.chapters)) chaptersSeen.add(n);
       }
     }
   }
+  const savedSoFarMin = Math.max(0, animeMinutes(animeSeen) - canonMinSeen);
 
   for (const [id, sec] of Object.entries(snap.h ?? {})) {
     if (!watchedSet.has(id) && sec > 0) {
@@ -298,6 +330,66 @@ export function computeSnapshotStats(snap: SharedSnapshot) {
   const tiers = TIERS.map((t) => ({ ...t, arcs: [] as typeof arcs }));
   for (const a of arcs) tiers.find((t) => a.rating >= t.min)!.arcs.push(a);
 
+  const halfMap = snap.h ?? {};
+  // Detailed per-node breakdown (every episode, its watch state, date, runtime, your rating, IMDb & Trakt).
+  const detailedArcs = guide.sagas.flatMap((s) =>
+    s.nodes.map((n) => {
+      const eps = n.groups.flatMap((g) =>
+        g.episodes.map((ep) => {
+          const done = watchedSet.has(ep.id);
+          const halfSec = !done ? halfMap[ep.id] : undefined;
+          const watchedSec = done && snap.w[ep.id] > 0 ? snap.w[ep.id] : undefined;
+          const myRating = ratings[ep.id] ?? null;
+          return {
+            id: ep.id,
+            title: ep.title,
+            label: splitTitle(ep.title).label,
+            fullTitle: ep.fullTitle,
+            done,
+            half: halfSec != null,
+            watchedAt: watchedSec ? watchedSec * 1000 : halfSec ? halfSec * 1000 : null,
+            runtime: ep.runtime ?? minutesOf({ ep, group: g, node: n, saga: s }),
+            myRating,
+            imdb: ep.rating,
+            trakt: ep.traktRating ?? null,
+            canon: ep.canon,
+            nonCanon: !!ep.nonCanon,
+            isAlt: !!(g.isAlternative || n.isAlternative),
+          };
+        }),
+      );
+      const nonAlt = eps.filter((e) => !e.isAlt);
+      const doneCount = nonAlt.filter((e) => e.done).length;
+      const ratedCount = eps.filter((e) => e.myRating != null).length;
+      const minArcDone = nonAlt.filter((e) => e.done).reduce((m, e) => m + e.runtime, 0);
+      const minArcTotal = nonAlt.reduce((m, e) => m + e.runtime, 0);
+      const timed = eps.map((e) => e.watchedAt).filter((t): t is number => t != null);
+      const span = timed.length ? fmtDateRange(Math.min(...timed), Math.max(...timed)) : null;
+      const seasonRating = n.traktSeason?.trakt ? (ratings[`season:${n.traktSeason.trakt}`] ?? null) : null;
+      const nodeFlat = byArc.get(n.uid);
+      const fromEps = nodeFlat ? (weighted(nodeFlat.main, own) ?? weighted(nodeFlat.all, own)) : null;
+      return {
+        uid: n.uid,
+        sagaTitle: s.title,
+        title: n.title,
+        type: n.type,
+        isAlt: !!n.isAlternative,
+        done: doneCount,
+        total: nonAlt.length,
+        ratedCount,
+        minDone: minArcDone,
+        minTotal: minArcTotal,
+        span,
+        seasonRating,
+        epAvg: fromEps?.avg ?? null,
+        epAvgCount: fromEps?.count ?? 0,
+        imdb: n.rating,
+        trakt: n.traktRating ?? null,
+        eps,
+      };
+    }),
+  );
+
   const arcProgress = islands.map((n) => {
     const eps = n.groups.flatMap((g) => g.episodes).filter((e) => e.canon);
     const done = eps.filter((e) => watchedSet.has(e.id)).length;
@@ -312,6 +404,9 @@ export function computeSnapshotStats(snap: SharedSnapshot) {
     totalEntries,
     minDone,
     minTotal,
+    savedSoFarMin,
+    chaptersSeen: chaptersSeen.size,
+    animeSeen: animeSeen.size,
     onePaceWatched,
     onePaceTotal,
     islandsConquered,
@@ -325,6 +420,8 @@ export function computeSnapshotStats(snap: SharedSnapshot) {
     tiers: tiers.filter((t) => t.arcs.length),
     ratingCount: Object.keys(ratings).length,
     arcProgress: arcProgress.filter((a) => a.done > 0),
+    detailedArcs: detailedArcs.filter((a) => a.done > 0 || a.ratedCount > 0 || a.seasonRating != null),
+    allDetailedArcs: detailedArcs,
   };
 }
 
@@ -332,19 +429,13 @@ export function computeSnapshotStats(snap: SharedSnapshot) {
 export function buildTextSummary(name?: string, shareUrl?: string): string {
   const s = stats();
   const r = myRatings();
-  const fmtSpanShort = (m: number) => {
-    const mins = Math.round(m);
-    if (mins < 24 * 60) return `${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, '0')}m`;
-    const d = Math.floor(mins / 1440);
-    const h = Math.round((mins % 1440) / 60);
-    return h ? `${d}d ${h}h` : `${d}d`;
-  };
-  const date = new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  const date = fmtDate(Date.now());
   const heading = name?.trim() ? `${name.trim()}'s One Pace Progress (${date})` : `One Pace Progress (${date})`;
   const lines = [
     heading,
-    `• Watched: ${fmtSpanShort(s.minWatched)} of ${fmtSpanShort(s.minTotal)} (${s.selPct.toFixed(1)}%) · ${s.selWatched}/${s.selTotal} entries`,
+    `• Watched: ${fmtSpan(s.minWatched)} of ${fmtSpan(s.minTotal)} (${s.selPct.toFixed(1)}%) · ${s.selWatched}/${s.selTotal} entries`,
     `• Canon route: ${s.canonWatched}/${s.canonTotal} (${s.canonPct.toFixed(1)}%) · Islands: ${s.islandsConquered}/${s.islandsTotal} · Sagas: ${s.sagasConquered}/${s.sagasTotal}`,
+    `• One Pace episodes: ${s.onePaceWatched}/${s.onePaceTotal} · Saved vs anime: ${fmtHours(s.savedSoFarMin)}`,
   ];
   if (r.show) {
     const cmp = r.community ? ` (Trakt avg ${r.community.avg.toFixed(1)})` : '';
@@ -353,7 +444,9 @@ export function buildTextSummary(name?: string, shareUrl?: string): string {
   if (r.tiers.length) {
     lines.push('• Arc tier list:');
     for (const t of r.tiers) {
-      const items = t.arcs.map((a) => `${a.node.title.replace(/ Arc$/, '')} ${a.rating.toFixed(1)}`).join(', ');
+      const items = t.arcs
+        .map((a) => `${a.node.title.replace(/ Arc$/, '')} ${a.rating.toFixed(1)}${a.avg != null ? ` (avg ${a.avg.toFixed(2)})` : ''}`)
+        .join(', ');
       lines.push(`  ${t.label} (${t.min ? `${t.min}+` : '<6'}): ${items}`);
     }
   }

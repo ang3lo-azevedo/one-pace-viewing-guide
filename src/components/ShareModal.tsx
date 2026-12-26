@@ -20,7 +20,7 @@ import {
   syncGistNow,
   updateGistPrefs,
 } from '../lib/gistSync';
-import { fmtDate, fmtDateTime, fmtHours, fmtSpan } from '../lib/stats';
+import { fmtDate, fmtDateTime, fmtDuration, fmtHours, fmtSpan } from '../lib/stats';
 import { trakt } from '../store/trakt';
 import { RATING_WORDS } from './EpisodeRow';
 
@@ -370,6 +370,25 @@ export function SharedSnapshotView() {
   const [gistId, setGistId] = createSignal<string | null>(null);
   const [loading, setLoading] = createSignal(false);
   const [loadError, setLoadError] = createSignal<string | null>(null);
+  const [filter, setFilter] = createSignal<'started' | 'rated' | 'all'>('started');
+  const [spoilerSafe, setSpoilerSafe] = createSignal(true);
+  const [expanded, setExpanded] = createSignal<Set<string>>(new Set());
+
+  const toggleArc = (uid: string) => {
+    const next = new Set(expanded());
+    if (next.has(uid)) next.delete(uid);
+    else next.add(uid);
+    setExpanded(next);
+  };
+
+  const jumpToArc = (uid: string) => {
+    if (!expanded().has(uid)) {
+      const next = new Set(expanded());
+      next.add(uid);
+      setExpanded(next);
+    }
+    requestAnimationFrame(() => document.getElementById(`shared-arc-${uid}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  };
 
   const loadGist = async (id: string) => {
     setLoading(true);
@@ -403,6 +422,25 @@ export function SharedSnapshotView() {
   onCleanup(() => window.removeEventListener('hashchange', load));
 
   const data = createMemo(() => (snap() ? computeSnapshotStats(snap()!) : null));
+  const shownArcs = createMemo(() => {
+    const d = data();
+    if (!d) return [];
+    if (filter() === 'all') return d.allDetailedArcs;
+    if (filter() === 'rated') return d.allDetailedArcs.filter((a) => a.ratedCount > 0 || a.seasonRating != null);
+    return d.detailedArcs;
+  });
+  const prefsLine = createMemo(() => {
+    const p = snap()?.p;
+    if (!p) return null;
+    const parts: string[] = [];
+    if (p.canonOnly) parts.push('Main route only');
+    if (p.hideNonCanon) parts.push('Non-canon hidden');
+    if (p.hiddenExtras?.length) parts.push(`Hidden: ${p.hiddenExtras.join(', ')}`);
+    if (p.versions?.fishman) parts.push(`Fish-Man Island: ${p.versions.fishman === 'log' ? 'One Piece Log' : 'One Pace'}`);
+    if (p.goalDate) parts.push(`Goal: ${p.goalName || 'Custom'} (${p.goalDate})`);
+    return parts.length ? parts.join(' · ') : null;
+  });
+
   const close = () => {
     clearShareHash();
     setSnap(null);
@@ -498,13 +536,25 @@ export function SharedSnapshotView() {
             <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
               <div class="rounded-lg bg-sea-100 px-3 py-2 dark:bg-sea-950/60">
                 <div class="font-display text-lg font-black tabular-nums text-accent-600 dark:text-accent-300">{fmtSpan(d().minDone)}</div>
-                <div class="text-[10px] font-semibold uppercase tracking-wide text-sea-500 dark:text-sea-400">Watched</div>
+                <div class="text-[10px] font-semibold uppercase tracking-wide text-sea-500 dark:text-sea-400">
+                  of {fmtSpan(d().minTotal)}
+                </div>
               </div>
               <div class="rounded-lg bg-sea-100 px-3 py-2 dark:bg-sea-950/60">
                 <div class="font-display text-lg font-black tabular-nums text-accent-600 dark:text-accent-300">
                   {d().totalWatched}/{d().totalEntries}
                 </div>
                 <div class="text-[10px] font-semibold uppercase tracking-wide text-sea-500 dark:text-sea-400">Entries</div>
+              </div>
+              <div class="rounded-lg bg-sea-100 px-3 py-2 dark:bg-sea-950/60">
+                <div class="font-display text-lg font-black tabular-nums text-accent-600 dark:text-accent-300">
+                  {d().onePaceWatched}/{d().onePaceTotal}
+                </div>
+                <div class="text-[10px] font-semibold uppercase tracking-wide text-sea-500 dark:text-sea-400">One Pace eps</div>
+              </div>
+              <div class="rounded-lg bg-sea-100 px-3 py-2 dark:bg-sea-950/60">
+                <div class="font-display text-lg font-black tabular-nums text-teal-600 dark:text-teal-300">{fmtSpan(d().savedSoFarMin)}</div>
+                <div class="text-[10px] font-semibold uppercase tracking-wide text-sea-500 dark:text-sea-400">Saved vs anime</div>
               </div>
               <div class="rounded-lg bg-sea-100 px-3 py-2 dark:bg-sea-950/60">
                 <div class="font-display text-lg font-black tabular-nums text-accent-600 dark:text-accent-300">
@@ -517,6 +567,14 @@ export function SharedSnapshotView() {
                   {d().sagasConquered}/{d().sagasTotal}
                 </div>
                 <div class="text-[10px] font-semibold uppercase tracking-wide text-sea-500 dark:text-sea-400">Sagas</div>
+              </div>
+              <div class="rounded-lg bg-sea-100 px-3 py-2 dark:bg-sea-950/60">
+                <div class="font-display text-lg font-black tabular-nums text-accent-600 dark:text-accent-300">~{d().chaptersSeen}</div>
+                <div class="text-[10px] font-semibold uppercase tracking-wide text-sea-500 dark:text-sea-400">Manga chapters</div>
+              </div>
+              <div class="rounded-lg bg-sea-100 px-3 py-2 dark:bg-sea-950/60">
+                <div class="font-display text-lg font-black tabular-nums text-accent-600 dark:text-accent-300">~{d().animeSeen}</div>
+                <div class="text-[10px] font-semibold uppercase tracking-wide text-sea-500 dark:text-sea-400">Anime episodes</div>
               </div>
             </div>
 
@@ -536,7 +594,11 @@ export function SharedSnapshotView() {
                       {(c) => (
                         <>
                           <br />
-                          Trakt users give the same episodes {c().avg.toFixed(1)}.
+                          Trakt users give the same episodes {c().avg.toFixed(1)}
+                          {Math.abs(s().avg - c().avg) >= 0.05
+                            ? ` (${Math.abs(s().avg - c().avg).toFixed(1)} ${s().avg > c().avg ? 'higher' : 'lower'})`
+                            : ' (the same)'}
+                          .
                         </>
                       )}
                     </Show>
@@ -562,9 +624,10 @@ export function SharedSnapshotView() {
                         <div class="flex min-w-0 flex-1 flex-wrap gap-1.5 bg-sea-50 p-2 dark:bg-sea-950/40">
                           <For each={t.arcs}>
                             {(a) => (
-                              <span
-                                class="inline-flex items-center gap-1.5 rounded-md border border-sea-200 bg-white px-2 py-1 text-xs font-semibold text-sea-700 dark:border-sea-700 dark:bg-sea-900 dark:text-sea-200"
-                                title={`Rated ${a.node.title} ${a.rating} (${word(a.rating)})${a.avg != null ? ` · episode avg ${a.avg.toFixed(2)}` : ''}`}
+                              <button
+                                class="inline-flex items-center gap-1.5 rounded-md border border-sea-200 bg-white px-2 py-1 text-xs font-semibold text-sea-700 hover:border-accent-400 dark:border-sea-700 dark:bg-sea-900 dark:text-sea-200"
+                                title={`Rated ${a.node.title} ${a.rating} (${word(a.rating)})${a.avg != null ? ` · episode avg ${a.avg.toFixed(2)} (${a.count} eps)` : ''}. Click to view episodes.`}
+                                onClick={() => jumpToArc(a.node.uid)}
                               >
                                 {a.node.title.replace(/ Arc$/, '')}
                                 <span class="tabular-nums text-[#ed1c24]">{a.rating.toFixed(1)}</span>
@@ -573,7 +636,7 @@ export function SharedSnapshotView() {
                                     · avg {a.avg!.toFixed(2)}
                                   </span>
                                 </Show>
-                              </span>
+                              </button>
                             )}
                           </For>
                         </div>
@@ -584,28 +647,159 @@ export function SharedSnapshotView() {
               </div>
             </Show>
 
-            <Show when={d().arcProgress.length}>
-              <div class="border-t border-sea-200 pt-3 dark:border-sea-800">
-                <div class="mb-2 text-[11px] font-bold uppercase tracking-widest text-sea-500 dark:text-sea-400">
-                  Arcs started ({d().arcProgress.length})
+            <div class="space-y-2 border-t border-sea-200 pt-3 dark:border-sea-800">
+              <div class="flex flex-wrap items-center gap-2">
+                <div class="text-[11px] font-bold uppercase tracking-widest text-sea-500 dark:text-sea-400">
+                  All episodes & ratings ({d().ratingCount} total ratings)
                 </div>
-                <div class="flex flex-wrap gap-1.5">
-                  <For each={d().arcProgress}>
-                    {(a) => (
-                      <span
-                        class="rounded-md border px-2 py-0.5 text-xs font-semibold tabular-nums"
+                <div class="ml-auto flex flex-wrap items-center gap-1.5">
+                  <For each={[['started', 'Watched & rated'], ['rated', 'Rated only'], ['all', 'All arcs']] as const}>
+                    {([key, label]) => (
+                      <button
+                        class="rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors"
                         classList={{
-                          'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300': a.done === a.total,
-                          'border-sea-200 bg-sea-100 text-sea-700 dark:border-sea-700 dark:bg-sea-900 dark:text-sea-200': a.done < a.total,
+                          'bg-accent-500 text-white': filter() === key,
+                          'text-sea-500 hover:text-sea-800 dark:text-sea-400 dark:hover:text-sea-100': filter() !== key,
                         }}
+                        onClick={() => setFilter(key)}
                       >
-                        {a.done === a.total ? '✓ ' : ''}
-                        {a.title} {a.done}/{a.total}
-                      </span>
+                        {label}
+                      </button>
                     )}
                   </For>
+                  <button
+                    class="chip border-sea-300 px-2 py-0.5 text-[11px] text-sea-600 dark:border-sea-600 dark:text-sea-300"
+                    onClick={() => setSpoilerSafe(!spoilerSafe())}
+                  >
+                    Spoiler-safe: {spoilerSafe() ? 'On' : 'Off'}
+                  </button>
+                  <button
+                    class="chip border-sea-300 px-2 py-0.5 text-[11px] text-sea-600 dark:border-sea-600 dark:text-sea-300"
+                    onClick={() => {
+                      const list = shownArcs();
+                      const allOpen = list.length > 0 && list.every((a) => expanded().has(a.uid));
+                      setExpanded(allOpen ? new Set<string>() : new Set(list.map((a) => a.uid)));
+                    }}
+                  >
+                    {shownArcs().length > 0 && shownArcs().every((a) => expanded().has(a.uid)) ? 'Collapse all' : 'Expand all'}
+                  </button>
                 </div>
               </div>
+
+              <div class="space-y-1.5">
+                <For each={shownArcs()}>
+                  {(arc) => {
+                    const isOpen = () => expanded().has(arc.uid);
+                    const pct = () => (arc.minTotal ? (arc.minDone / arc.minTotal) * 100 : arc.total ? (arc.done / arc.total) * 100 : 0);
+                    return (
+                      <div
+                        id={`shared-arc-${arc.uid}`}
+                        class="scroll-mt-24 overflow-hidden rounded-lg border border-sea-200 bg-sea-50/70 dark:border-sea-800 dark:bg-sea-950/40"
+                      >
+                        <button
+                          class="flex w-full flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 text-left hover:bg-sea-100 dark:hover:bg-sea-900/60"
+                          onClick={() => toggleArc(arc.uid)}
+                          aria-expanded={isOpen()}
+                        >
+                          <span class="text-xs transition-transform" classList={{ 'rotate-90': isOpen() }} aria-hidden="true">
+                            ▶
+                          </span>
+                          <span class="text-sm font-bold text-sea-800 dark:text-sea-100">{arc.title}</span>
+                          <span class="text-[11px] text-sea-500 dark:text-sea-400">{arc.sagaTitle}</span>
+                          <Show when={arc.seasonRating != null}>
+                            <span class="inline-flex shrink-0 items-center rounded-md bg-[#ed1c24] px-1.5 py-[2px] text-[11px] font-bold leading-none text-white">
+                              ♥ {arc.seasonRating}
+                            </span>
+                          </Show>
+                          <Show when={arc.epAvg != null}>
+                            <span class="inline-flex shrink-0 items-center rounded-md border border-[#ed1c24]/50 bg-[#ed1c24]/10 px-1.5 py-[2px] text-[11px] font-semibold leading-none text-[#ed1c24] dark:text-[#ff5a5f]">
+                              avg {arc.epAvg!.toFixed(2)} ({arc.epAvgCount})
+                            </span>
+                          </Show>
+                          <span class="ml-auto flex shrink-0 items-center gap-2 text-[11px] tabular-nums text-sea-500 dark:text-sea-400">
+                            <Show when={arc.span}>
+                              <span class="hidden sm:inline">{arc.span}</span>
+                            </Show>
+                            <span>{fmtDuration(arc.minDone)}/{fmtDuration(arc.minTotal)}</span>
+                            <span class="font-semibold text-sea-700 dark:text-sea-200">
+                              {arc.done === arc.total && arc.total > 0 ? '✓ ' : ''}
+                              {arc.done}/{arc.total} ({Math.round(pct())}%)
+                            </span>
+                          </span>
+                        </button>
+
+                        <Show when={isOpen()}>
+                          <ul class="divide-y divide-sea-200/70 border-t border-sea-200 px-3 py-1 dark:divide-sea-800/70 dark:border-sea-800">
+                            <For each={filter() === 'rated' ? arc.eps.filter((e) => e.myRating != null) : arc.eps}>
+                              {(ep) => (
+                                <li
+                                  class="flex flex-wrap items-center gap-x-2 gap-y-0.5 py-1.5 text-xs"
+                                  classList={{ 'opacity-50': ep.isAlt && !ep.done && ep.myRating == null }}
+                                >
+                                  <span
+                                    class="w-4 shrink-0 text-center font-bold"
+                                    classList={{
+                                      'text-emerald-600 dark:text-emerald-400': ep.done,
+                                      'text-accent-500': ep.half,
+                                      'text-sea-400': !ep.done && !ep.half,
+                                    }}
+                                    title={ep.done ? 'Watched' : ep.half ? 'Part 1 watched' : 'Not watched'}
+                                  >
+                                    {ep.done ? '✓' : ep.half ? '❚❚' : '○'}
+                                  </span>
+                                  <span class="min-w-0 flex-1 font-medium text-sea-800 dark:text-sea-100" title={ep.fullTitle}>
+                                    {spoilerSafe() ? ep.label : ep.title}
+                                  </span>
+                                  <Show when={ep.nonCanon}>
+                                    <span class="rounded border border-fuchsia-400/50 px-1 text-[9px] uppercase text-fuchsia-700 dark:text-fuchsia-300">
+                                      Non-canon
+                                    </span>
+                                  </Show>
+                                  <Show when={ep.isAlt}>
+                                    <span class="rounded border border-sea-300 px-1 text-[9px] uppercase text-sea-500 dark:border-sea-600">
+                                      Alt
+                                    </span>
+                                  </Show>
+                                  <Show when={ep.myRating != null}>
+                                    <span
+                                      class="inline-flex shrink-0 items-center rounded bg-[#ed1c24] px-1.5 py-[2px] text-[10px] font-bold leading-none text-white"
+                                      title={`Their rating: ${ep.myRating} (${word(ep.myRating!)})`}
+                                    >
+                                      ♥ {ep.myRating}
+                                    </span>
+                                  </Show>
+                                  <Show when={ep.imdb != null}>
+                                    <span class="shrink-0 tabular-nums text-[10px] text-amber-600 dark:text-amber-400" title="IMDb rating">
+                                      ★ {ep.imdb!.toFixed(1)}
+                                    </span>
+                                  </Show>
+                                  <Show when={ep.trakt != null}>
+                                    <span class="shrink-0 tabular-nums text-[10px] text-[#ed1c24]/80" title="Trakt community rating">
+                                      T {ep.trakt!.toFixed(1)}
+                                    </span>
+                                  </Show>
+                                  <span class="shrink-0 tabular-nums text-[10px] text-sea-400">{fmtDuration(ep.runtime)}</span>
+                                  <Show when={ep.watchedAt != null}>
+                                    <span class="shrink-0 tabular-nums text-[10px] text-sea-400">{fmtDate(ep.watchedAt!)}</span>
+                                  </Show>
+                                </li>
+                              )}
+                            </For>
+                          </ul>
+                        </Show>
+                      </div>
+                    );
+                  }}
+                </For>
+              </div>
+            </div>
+
+            <Show when={prefsLine()}>
+              {(line) => (
+                <div class="border-t border-sea-200 pt-2 text-[11px] text-sea-400 dark:border-sea-800">
+                  List settings: {line()}
+                </div>
+              )}
             </Show>
           </section>
         )}

@@ -1,0 +1,361 @@
+import { extraCategory, flatEpisodes, guide, type FlatEpisode } from './guide';
+import { minutesOf, stats } from './stats';
+import { myRatings } from './myRatings';
+import { isWatched, progress } from '../store/progress';
+import { trakt } from '../store/trakt';
+import { prefs } from '../store/prefs';
+import type { GuideNode } from '../types';
+
+const HASH_PREFIX = '#share=';
+
+export interface SharedSnapshot {
+  v: 1;
+  /** Optional display name. */
+  n?: string;
+  /** Snapshot creation time (unix seconds). */
+  at: number;
+  /** Watched episode id -> unix seconds (0 when watch time is unknown). */
+  w: Record<string, number>;
+  /** Paused episodes with part 1 watched: id -> unix seconds. */
+  h?: Record<string, number>;
+  /** Trakt ratings: episode id or "season:<trakt id>" -> 1-10. */
+  r?: Record<string, number>;
+  /** Selection settings so the recipient sees the same scope/versions. */
+  p?: {
+    canonOnly?: boolean;
+    hideNonCanon?: boolean;
+    hiddenExtras?: string[];
+    versions?: Record<string, string>;
+  };
+}
+
+function bytesToBase64Url(bytes: Uint8Array): string {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function base64UrlToBytes(b64: string): Uint8Array {
+  const padded = b64.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((b64.length + 3) % 4);
+  const bin = atob(padded);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+async function compress(text: string): Promise<string> {
+  const bytes = new TextEncoder().encode(text);
+  if (typeof CompressionStream !== 'undefined') {
+    const cs = new CompressionStream('deflate-raw');
+    const writer = cs.writable.getWriter();
+    void writer.write(bytes);
+    void writer.close();
+    const out = new Uint8Array(await new Response(cs.readable).arrayBuffer());
+    return `z:${bytesToBase64Url(out)}`;
+  }
+  return `j:${bytesToBase64Url(bytes)}`;
+}
+
+async function decompress(encoded: string): Promise<string> {
+  if (encoded.startsWith('z:')) {
+    if (typeof DecompressionStream === 'undefined') throw new Error('Browser cannot read compressed share links.');
+    const ds = new DecompressionStream('deflate-raw');
+    const writer = ds.writable.getWriter();
+    const raw = base64UrlToBytes(encoded.slice(2));
+    void writer.write(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer);
+    void writer.close();
+    return new Response(ds.readable).text();
+  }
+  if (encoded.startsWith('j:')) {
+    return new TextDecoder().decode(base64UrlToBytes(encoded.slice(2)));
+  }
+  throw new Error('Unknown share format.');
+}
+
+/** Build the current user's shareable snapshot object. */
+export function buildSnapshot(name?: string): SharedSnapshot {
+  const w: Record<string, number> = {};
+  for (const [id, t] of Object.entries(progress.watched)) w[id] = t > 1 ? Math.floor(t / 1000) : 0;
+
+  const h: Record<string, number> = {};
+  for (const [id, t] of Object.entries(progress.half)) if (typeof t === 'number' && t > 1) h[id] = Math.floor(t / 1000);
+
+  const r: Record<string, number> = {};
+  for (const [k, v] of Object.entries(trakt.myRatings)) if (typeof v === 'number' && v > 0 && v <= 10) r[k] = v;
+
+  const trimmed = name?.trim();
+  return {
+    v: 1,
+    ...(trimmed ? { n: trimmed.slice(0, 40) } : {}),
+    at: Math.floor(Date.now() / 1000),
+    w,
+    ...(Object.keys(h).length ? { h } : {}),
+    ...(Object.keys(r).length ? { r } : {}),
+    p: {
+      canonOnly: prefs.canonOnly,
+      hideNonCanon: prefs.hideNonCanon,
+      hiddenExtras: [...prefs.hiddenExtras],
+      versions: { ...prefs.versions },
+    },
+  };
+}
+
+/** Encode the current snapshot into a shareable URL fragment link. */
+export async function buildShareUrl(name?: string): Promise<string> {
+  const snap = buildSnapshot(name);
+  const encoded = await compress(JSON.stringify(snap));
+  return `${window.location.origin}${window.location.pathname}${HASH_PREFIX}${encoded}`;
+}
+
+/** Decode a `#share=...` link from the current URL hash, or return null if absent/invalid. */
+export async function readShareFromHash(): Promise<SharedSnapshot | null> {
+  const hash = window.location.hash;
+  if (!hash.startsWith(HASH_PREFIX)) return null;
+  try {
+    const raw = await decompress(hash.slice(HASH_PREFIX.length));
+    const parsed = JSON.parse(raw);
+    if (!parsed || parsed.v !== 1 || typeof parsed.w !== 'object' || parsed.w === null || Array.isArray(parsed.w)) return null;
+    const w: Record<string, number> = {};
+    for (const [k, v] of Object.entries(parsed.w)) if (typeof k === 'string' && typeof v === 'number' && Number.isFinite(v)) w[k] = v;
+    const h: Record<string, number> = {};
+    if (parsed.h && typeof parsed.h === 'object' && !Array.isArray(parsed.h))
+      for (const [k, v] of Object.entries(parsed.h)) if (typeof k === 'string' && typeof v === 'number' && Number.isFinite(v)) h[k] = v;
+    const r: Record<string, number> = {};
+    if (parsed.r && typeof parsed.r === 'object' && !Array.isArray(parsed.r))
+      for (const [k, v] of Object.entries(parsed.r))
+        if (typeof k === 'string' && typeof v === 'number' && v > 0 && v <= 10) r[k] = v;
+    return {
+      v: 1,
+      n: typeof parsed.n === 'string' ? parsed.n.slice(0, 40) : undefined,
+      at: typeof parsed.at === 'number' ? parsed.at : Math.floor(Date.now() / 1000),
+      w,
+      h: Object.keys(h).length ? h : undefined,
+      r: Object.keys(r).length ? r : undefined,
+      p: parsed.p && typeof parsed.p === 'object' ? parsed.p : undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function clearShareHash() {
+  window.history.replaceState(null, '', window.location.pathname + window.location.search);
+}
+
+/** Convert a SharedSnapshot into a standard progress export JSON (compatible with Progress -> Import). */
+export function snapshotToExportJSON(snap: SharedSnapshot): string {
+  const watchedAt: Record<string, number> = {};
+  for (const [id, sec] of Object.entries(snap.w)) watchedAt[id] = sec > 0 ? sec * 1000 : 1;
+  const half: Record<string, number> = {};
+  for (const [id, sec] of Object.entries(snap.h ?? {})) half[id] = sec * 1000;
+  return JSON.stringify(
+    {
+      app: 'one-pace-viewing-guide',
+      version: 2,
+      watched: Object.keys(watchedAt),
+      watchedAt,
+      half,
+      ...(snap.r && Object.keys(snap.r).length ? { ratings: snap.r } : {}),
+      ...(snap.p ? { prefs: snap.p } : {}),
+    },
+    null,
+    2,
+  );
+}
+
+const TIERS = [
+  { label: 'S', min: 9, color: '#ff7f7f' },
+  { label: 'A', min: 8, color: '#ffbf7f' },
+  { label: 'B', min: 7, color: '#ffdf7f' },
+  { label: 'C', min: 6, color: '#d8f07a' },
+  { label: 'D', min: 0, color: '#9fd8a8' },
+];
+
+function weighted(list: FlatEpisode[], getRating: (f: FlatEpisode) => number | undefined) {
+  let sum = 0;
+  let min = 0;
+  let count = 0;
+  for (const f of list) {
+    const r = getRating(f);
+    if (!r) continue;
+    const m = minutesOf(f);
+    sum += r * m;
+    min += m;
+    count++;
+  }
+  return min ? { avg: sum / min, min, count } : null;
+}
+
+/** Compute read-only stats & tier list for any SharedSnapshot without touching local state. */
+export function computeSnapshotStats(snap: SharedSnapshot) {
+  const watchedSet = new Set(Object.keys(snap.w));
+  const ratings = snap.r ?? {};
+  const own = (f: FlatEpisode) => ratings[f.ep.id];
+
+  let canonWatched = 0;
+  let canonTotal = 0;
+  let canonMinDone = 0;
+  let canonMinTotal = 0;
+  let totalWatched = 0;
+  let totalEntries = 0;
+  let minDone = 0;
+  let minTotal = 0;
+  let onePaceWatched = 0;
+  let onePaceTotal = 0;
+  let first = Infinity;
+  let last = 0;
+
+  for (const f of flatEpisodes) {
+    const isAlt = f.group.isAlternative || f.node.isAlternative;
+    const done = watchedSet.has(f.ep.id);
+    const t = snap.w[f.ep.id];
+    if (done && t && t > 0) {
+      const ms = t * 1000;
+      if (ms < first) first = ms;
+      if (ms > last) last = ms;
+    }
+    if (/\/watch#[a-z0-9-]+-\d+$/.test(f.ep.links.onepace ?? '')) {
+      onePaceTotal++;
+      if (done) onePaceWatched++;
+    }
+    if (isAlt) continue;
+    const min = minutesOf(f);
+    totalEntries++;
+    minTotal += min;
+    if (done) {
+      totalWatched++;
+      minDone += min;
+    }
+    if (f.ep.canon) {
+      canonTotal++;
+      canonMinTotal += min;
+      if (done) {
+        canonWatched++;
+        canonMinDone += min;
+      }
+    }
+  }
+
+  for (const [id, sec] of Object.entries(snap.h ?? {})) {
+    if (!watchedSet.has(id) && sec > 0) {
+      const ms = sec * 1000;
+      if (ms < first) first = ms;
+      if (ms > last) last = ms;
+    }
+  }
+
+  const islands = guide.sagas.flatMap((s) =>
+    s.nodes.filter((n) => n.type === 'arc' && n.groups.some((g) => g.episodes.some((e) => e.canon))),
+  );
+  const arcDone = (n: GuideNode) => {
+    const c = n.groups.flatMap((g) => g.episodes).filter((e) => e.canon);
+    return c.length > 0 && c.every((e) => watchedSet.has(e.id));
+  };
+  const islandsConquered = islands.filter(arcDone).length;
+  const sagasConquered = guide.sagas.filter((s) => {
+    const c = s.nodes.flatMap((n) => n.groups.flatMap((g) => g.episodes)).filter((e) => e.canon);
+    return c.length > 0 && c.every((e) => watchedSet.has(e.id));
+  }).length;
+
+  // Unique rated episodes for show rating (same dedupe as myRatings.ts).
+  const seen = new Set<string>();
+  const unique = flatEpisodes.filter((f) => {
+    if (f.group.isAlternative && !own(f)) return false;
+    const key = f.ep.traktEpisode ? `e${f.ep.traktEpisode.trakt}` : f.group.isAlternative ? `t${f.ep.title}` : f.ep.id;
+    const alt = `t${f.ep.title}`;
+    if (seen.has(key) || seen.has(alt)) return false;
+    seen.add(key);
+    seen.add(alt);
+    return true;
+  });
+  const show = weighted(unique, own);
+  const community = weighted(unique.filter((f) => own(f)), (f) => f.ep.traktRating ?? undefined);
+
+  const byArc = new Map<string, { node: GuideNode; main: FlatEpisode[]; all: FlatEpisode[] }>();
+  for (const f of flatEpisodes) {
+    if (f.node.type !== 'arc' || f.node.isAlternative) continue;
+    const a = byArc.get(f.node.uid) ?? { node: f.node, main: [], all: [] };
+    a.all.push(f);
+    if (extraCategory(f.group, f.node) == null) a.main.push(f);
+    byArc.set(f.node.uid, a);
+  }
+  const arcs: { node: GuideNode; rating: number; count: number; avg: number | null }[] = [];
+  for (const { node, main, all } of byArc.values()) {
+    const season = node.traktSeason?.trakt ? ratings[`season:${node.traktSeason.trakt}`] : undefined;
+    if (!season) continue;
+    const fromEps = weighted(main, own) ?? weighted(all, own);
+    arcs.push({ node, rating: season, count: fromEps?.count ?? 0, avg: fromEps?.avg ?? null });
+  }
+  arcs.sort((a, b) => b.rating - a.rating || (b.avg ?? -1) - (a.avg ?? -1) || b.count - a.count);
+  const tiers = TIERS.map((t) => ({ ...t, arcs: [] as typeof arcs }));
+  for (const a of arcs) tiers.find((t) => a.rating >= t.min)!.arcs.push(a);
+
+  const arcProgress = islands.map((n) => {
+    const eps = n.groups.flatMap((g) => g.episodes).filter((e) => e.canon);
+    const done = eps.filter((e) => watchedSet.has(e.id)).length;
+    return { title: n.title.replace(/ Arc$/, ''), done, total: eps.length };
+  });
+
+  return {
+    canonWatched,
+    canonTotal,
+    canonPct: canonMinTotal ? (canonMinDone / canonMinTotal) * 100 : 0,
+    totalWatched,
+    totalEntries,
+    minDone,
+    minTotal,
+    onePaceWatched,
+    onePaceTotal,
+    islandsConquered,
+    islandsTotal: islands.length,
+    sagasConquered,
+    sagasTotal: guide.sagas.length,
+    first: first === Infinity ? null : first,
+    last: last || null,
+    show,
+    community,
+    tiers: tiers.filter((t) => t.arcs.length),
+    ratingCount: Object.keys(ratings).length,
+    arcProgress: arcProgress.filter((a) => a.done > 0),
+  };
+}
+
+/** Crisp plain-text summary for Discord, WhatsApp, Reddit, etc. */
+export function buildTextSummary(name?: string, shareUrl?: string): string {
+  const s = stats();
+  const r = myRatings();
+  const fmtSpanShort = (m: number) => {
+    const mins = Math.round(m);
+    if (mins < 24 * 60) return `${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, '0')}m`;
+    const d = Math.floor(mins / 1440);
+    const h = Math.round((mins % 1440) / 60);
+    return h ? `${d}d ${h}h` : `${d}d`;
+  };
+  const date = new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  const heading = name?.trim() ? `${name.trim()}'s One Pace Progress (${date})` : `One Pace Progress (${date})`;
+  const lines = [
+    heading,
+    `• Watched: ${fmtSpanShort(s.minWatched)} of ${fmtSpanShort(s.minTotal)} (${s.selPct.toFixed(1)}%) · ${s.selWatched}/${s.selTotal} entries`,
+    `• Canon route: ${s.canonWatched}/${s.canonTotal} (${s.canonPct.toFixed(1)}%) · Islands: ${s.islandsConquered}/${s.islandsTotal} · Sagas: ${s.sagasConquered}/${s.sagasTotal}`,
+  ];
+  if (r.show) {
+    const cmp = r.community ? ` (Trakt avg ${r.community.avg.toFixed(1)})` : '';
+    lines.push(`• Show rating: ${r.show.avg.toFixed(1)}/10 from ${r.show.count} ratings${cmp}`);
+  }
+  if (r.tiers.length) {
+    lines.push('• Arc tier list:');
+    for (const t of r.tiers) {
+      const items = t.arcs.map((a) => `${a.node.title.replace(/ Arc$/, '')} ${a.rating.toFixed(1)}`).join(', ');
+      lines.push(`  ${t.label} (${t.min ? `${t.min}+` : '<6'}): ${items}`);
+    }
+  }
+  if (shareUrl) lines.push('', shareUrl);
+  return lines.join('\n');
+}
+
+/** Count currently watched entries & ratings for the share dialog hint. */
+export function localShareCounts() {
+  let watched = 0;
+  for (const id of Object.keys(progress.watched)) if (isWatched(id)) watched++;
+  return { watched, ratings: Object.keys(trakt.myRatings).length };
+}

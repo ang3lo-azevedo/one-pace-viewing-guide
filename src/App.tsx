@@ -10,6 +10,7 @@ import SagaSection from './components/SagaSection';
 import InfoPanel from './components/InfoPanel';
 import TraktMenu from './components/TraktMenu';
 import ProgressMenu from './components/ProgressMenu';
+import { ShareButton, SharedSnapshotView } from './components/ShareModal';
 import Preferences from './components/Preferences';
 import WorldMap from './components/WorldMap';
 import MyRatings from './components/MyRatings';
@@ -17,8 +18,11 @@ import MyRatings from './components/MyRatings';
 export default function App() {
   // Re-read after each theme change ("system" resolves to light or dark).
   const themeDark = () => (prefs.theme, isDark());
-  // Jump to the last episode you watched once the list has rendered.
-  onMount(() => setTimeout(() => restoreScroll() || (prefs.openAt === 'last' && scrollToFocus()), 60));
+  // Jump to the last episode you watched once the list has rendered (unless viewing a shared snapshot).
+  onMount(() => {
+    if (window.location.hash.startsWith('#share=')) return;
+    setTimeout(() => restoreScroll() || (prefs.openAt === 'last' && scrollToFocus()), 60);
+  });
 
   return (
     <div class="min-h-screen">
@@ -51,6 +55,7 @@ export default function App() {
               <span class="hidden sm:inline">Source</span>
             </a>
             <ProgressMenu />
+            <ShareButton />
             <TraktMenu />
             <button
               class="chip shrink-0 border-sea-600 text-sea-200 hover:border-accent-400 hover:text-accent-400"
@@ -67,6 +72,7 @@ export default function App() {
       <FilterBar />
 
       <main class="mx-auto max-w-5xl space-y-4 px-3 py-4 sm:px-4 sm:py-6">
+        <SharedSnapshotView />
         <VoyageHero />
         <WorldMap />
         <MyRatings />

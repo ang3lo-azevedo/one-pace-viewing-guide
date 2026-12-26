@@ -16654,7 +16654,7 @@
           "id": "post-war-arc",
           "type": "arc",
           "title": "Post-War Arc",
-          "rating": 8.2,
+          "rating": 8.1,
           "pace": "Pace 234–240",
           "anime": "490–516",
           "chapters": "581–597",
@@ -16937,6 +16937,43 @@
                   "released": "2020-12-20",
                   "stremioAddons": {
                     "e6ip": "pp_onepacee/PW_7"
+                  }
+                },
+                {
+                  "title": "Post-War 08 - 3D2Y",
+                  "fullTitle": "3D2Y",
+                  "rating": 7.9,
+                  "tierColor": "#F4D03F",
+                  "pace": null,
+                  "paceNumber": null,
+                  "anime": "513–516",
+                  "chapters": "595–597",
+                  "meta": "Anime 513–516 • Ch. 595–597",
+                  "description": "The Straw Hat Pirates interpret Luffy's message and prepare for their two-year break.",
+                  "links": {
+                    "onepace": "https://onepace.net/en/watch#post-war-08",
+                    "stremio": "https://web.stremio.com/#/detail/series/onepace/PW_8",
+                    "netflix": null,
+                    "mega": null,
+                    "drive": null,
+                    "nyaa": null,
+                    "other": null
+                  },
+                  "canon": true,
+                  "id": "one-pace:post-war-08",
+                  "traktEpisode": {
+                    "season": 27,
+                    "number": 8,
+                    "trakt": 14318147
+                  },
+                  "traktRating": 8.3,
+                  "traktVotes": 686,
+                  "traktRatingFrom": "anime",
+                  "runtime": 60,
+                  "runtimeSource": "onepace",
+                  "released": "2021-01-17",
+                  "stremioAddons": {
+                    "e6ip": "pp_onepacee/PW_8"
                   }
                 }
               ],
@@ -17353,22 +17390,22 @@
               "notes": [],
               "episodes": [
                 {
-                  "title": "3D2Y",
-                  "fullTitle": "3D2Y",
+                  "title": "3D2Y (2014 TV Special)",
+                  "fullTitle": "One Piece \"3D2Y\": Overcome Ace's Death! Luffy's Vow to his Friends",
                   "rating": 7.5,
                   "tierColor": "#F4D03F",
                   "pace": null,
                   "paceNumber": null,
                   "anime": "TV Special 08",
-                  "chapters": "597 Timeskip",
-                  "meta": "One Pace Post-War 08 • Anime 513–516 (TV Special 08) • Ch. 595–597",
-                  "description": "Covers the crew's training during the two-year time skip.",
+                  "chapters": null,
+                  "meta": "TV Special 08 • 2014",
+                  "description": "Original non-canon TV special set during Luffy's two-year training.",
                   "notes": [
                     "**Spoiler Warning:** **Skip the last 3 minutes** (they contain spoilers for later arcs)."
                   ],
                   "links": {
-                    "onepace": "https://onepace.net/en/watch#post-war-08",
-                    "stremio": "https://web.stremio.com/#/detail/series/onepace/PW_8",
+                    "onepace": null,
+                    "stremio": null,
                     "netflix": null,
                     "mega": null,
                     "drive": null,
@@ -17379,25 +17416,17 @@
                   "id": "special-3d2y-main:3d2y",
                   "nonCanon": true,
                   "imdbVotes": 2531,
-                  "traktEpisode": {
-                    "season": 27,
-                    "number": 8,
-                    "trakt": 14318147
-                  },
                   "traktMovie": {
                     "slug": "one-piece-3d2y-overcome-ace-s-death-luffy-s-vow-to-his-friends-2014",
                     "trakt": 187194,
                     "imdb": "tt5098548"
                   },
                   "traktRating": 8.0,
-                  "traktVotes": 464,
-                  "runtime": 60,
-                  "runtimeSource": "onepace",
+                  "traktVotes": 470,
+                  "runtime": 105,
+                  "runtimeSource": "trakt",
                   "skipMinutes": 3,
-                  "released": "2014-08-30",
-                  "stremioAddons": {
-                    "e6ip": "pp_onepacee/PW_8"
-                  }
+                  "released": "2014-08-30"
                 }
               ]
             }

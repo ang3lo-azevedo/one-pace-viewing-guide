@@ -12,6 +12,8 @@ export interface ArcScore {
   direct: boolean;
   /** Episodes of the arc you rated. */
   count: number;
+  /** Runtime-weighted average of your rated episodes in this arc (used to break ties). */
+  avg: number | null;
 }
 
 export interface Tier {
@@ -76,9 +78,9 @@ export const myRatings = createMemo(() => {
     const season = node.traktSeason?.trakt ? mine[`season:${node.traktSeason.trakt}`] : undefined;
     if (!season) continue;
     const fromEps = weighted(main, own) ?? weighted(all, own);
-    arcs.push({ node, rating: season, direct: true, count: fromEps?.count ?? 0 });
+    arcs.push({ node, rating: season, direct: true, count: fromEps?.count ?? 0, avg: fromEps?.avg ?? null });
   }
-  arcs.sort((a, b) => b.rating - a.rating || b.count - a.count);
+  arcs.sort((a, b) => b.rating - a.rating || (b.avg ?? -1) - (a.avg ?? -1) || b.count - a.count);
   const tiers: Tier[] = TIERS.map((t) => ({ ...t, arcs: [] }));
   for (const a of arcs) tiers.find((t) => a.rating >= t.min)!.arcs.push(a);
 

@@ -79,7 +79,7 @@ export const VERSION_SETS: VersionSet[] = [
     default: 'onepace',
     canon: true,
     options: [
-      { value: 'onepace', label: 'One Pace, then Kuma Cut', title: 'Egghead 01-22, then Kuma Cut from 04' },
+      { value: 'onepace', label: 'One Pace, then Kuma Cut', title: 'Egghead 01-23, then Kuma Cut from 06' },
       { value: 'kuma', label: 'Kuma Cut', title: 'Egghead 01-20, then Kuma Cut from 01' },
     ],
   },

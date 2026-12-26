@@ -152,7 +152,7 @@ def main():
             data["meta"]["animeAired"] = dict(sorted(aired.items(), key=lambda kv: int(kv[0])))
             report.append(f"{len(aired)} anime air dates")
 
-            # Episodes of other Trakt shows (Live Action, One Piece Log), by Trakt episode id.
+            # Episodes of other Trakt shows (Live Action), by Trakt episode id.
             shows = {(e.get("traktEpisode") or {}).get("show") for e in entries} - {None}
             by_id = {}
             for show in shows:
@@ -160,11 +160,24 @@ def main():
                     for ep in se.get("episodes", []):
                         if ep.get("first_aired"):
                             by_id[ep["ids"]["trakt"]] = ep["first_aired"][:10]
+            # One Piece Log keeps traktAnime for sync, so match its episodes by "Log N".
+            log_aired = {}
+            try:
+                for se in trakt(cid, "/shows/one-piece-log-fish-man-island-saga/seasons?extended=full,episodes"):
+                    if se["number"] == 1:
+                        for ep in se.get("episodes", []):
+                            if ep.get("first_aired"):
+                                log_aired[ep["number"]] = ep["first_aired"][:10]
+            except Exception as exc:
+                print(f"  One Piece Log dates skipped: {exc}", file=sys.stderr)
             movies = {}
             for e in entries:
                 te, tm = e.get("traktEpisode") or {}, e.get("traktMovie")
+                lm = re.match(r"Log (\d+)", e.get("title") or "")
                 if te.get("show") and te.get("trakt") in by_id:
                     e["released"] = by_id[te["trakt"]]
+                elif lm and int(lm.group(1)) in log_aired:
+                    e["released"] = log_aired[int(lm.group(1))]
                 elif tm and not e.get("fanEdit"):
                     if tm["slug"] not in movies:
                         movies[tm["slug"]] = trakt(cid, f"/movies/{tm['slug']}?extended=full").get("released")

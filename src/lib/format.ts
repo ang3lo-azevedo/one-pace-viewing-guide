@@ -123,13 +123,17 @@ function dateParts(ep: { anime: string | null; chapters: string | null; released
 }
 
 type Dated = { released?: string; groups?: { kind: string; isAlternative: boolean; episodes: { released?: string }[] }[]; nodes?: Dated[]; isAlternative?: boolean };
-/** First to latest One Pace release of an arc or saga's main route. */
+/** First to latest One Pace / One Piece Log release of an arc or saga's main route. */
 function releasedSpan(r: Dated) {
   const nodes = r.nodes ?? [r];
   return spanOf(
     nodes
       .filter((n) => !n.isAlternative)
-      .flatMap((n) => (n.groups ?? []).filter((g) => g.kind === 'onepace' && !g.isAlternative).flatMap((g) => g.episodes.map((e) => e.released))),
+      .flatMap((n) =>
+        (n.groups ?? [])
+          .filter((g) => (g.kind === 'onepace' || g.kind === 'log') && !g.isAlternative)
+          .flatMap((g) => g.episodes.map((e) => e.released)),
+      ),
   );
 }
 

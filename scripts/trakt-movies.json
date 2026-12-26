@@ -2,6 +2,10 @@
   "_comment": "Guide entry title prefix -> Trakt movie slug. Used for real lengths, Trakt ratings and syncing.",
   "movies": [
     {
+      "title": "One Piece Movie 02",
+      "trakt": "one-piece-clockwork-island-adventure-2001"
+    },
+    {
       "title": "One Piece Movie 04",
       "trakt": "one-piece-dead-end-adventure-2003"
     },
@@ -12,6 +16,10 @@
     {
       "title": "One Piece Movie 10: Strong World",
       "trakt": "one-piece-film-strong-world-2010"
+    },
+    {
+      "title": "One Piece Movie 11: 3D Straw Hat Chase",
+      "trakt": "one-piece-mugiwara-chase-2011"
     },
     {
       "title": "One Pace Special: Strong World",
@@ -32,6 +40,14 @@
     {
       "title": "One Piece Movie 12: Film Z",
       "trakt": "one-piece-film-z-2012"
+    },
+    {
+      "title": "Special: Adventure of Nebulandia",
+      "trakt": "one-piece-adventure-of-nebulandia-2015"
+    },
+    {
+      "title": "Special: Heart of Gold",
+      "trakt": "one-piece-heart-of-gold-2016"
     },
     {
       "title": "Special: Film Gold Episode 0",

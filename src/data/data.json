@@ -5932,6 +5932,55 @@
                   "released": "2026-03-10"
                 }
               ]
+            },
+            {
+              "id": "filler-loguetown-51",
+              "label": "Filler (Episode 51)",
+              "kind": "filler",
+              "canonPath": false,
+              "isAlternative": false,
+              "defaultOpen": false,
+              "rating": null,
+              "notes": [
+                "Quick, lighthearted Sanji cooking-contest one-off (Skippable, non-canon)."
+              ],
+              "episodes": [
+                {
+                  "title": "Episode 051 - Fiery Cooking Battle? Sanji vs. The Beautiful Chef!",
+                  "fullTitle": "Fiery Cooking Battle? Sanji vs. The Beautiful Chef!",
+                  "rating": 6.9,
+                  "tierColor": "#F39C12",
+                  "pace": null,
+                  "paceNumber": null,
+                  "anime": "51",
+                  "chapters": null,
+                  "meta": "Anime 51 • Filler",
+                  "links": {
+                    "onepace": null,
+                    "stremio": "https://web.stremio.com/#/detail/series/tt0388629/tt0388629%3A4%3A4",
+                    "netflix": null,
+                    "mega": null,
+                    "drive": null,
+                    "nyaa": null,
+                    "other": null
+                  },
+                  "canon": false,
+                  "id": "filler:episode-51",
+                  "nonCanon": true,
+                  "runtime": 24,
+                  "runtimeSource": "anime",
+                  "traktAnime": [
+                    [
+                      1,
+                      51,
+                      856260
+                    ]
+                  ],
+                  "traktRating": 7.5,
+                  "traktVotes": 337,
+                  "traktRatingFrom": "anime"
+                }
+              ]
             }
           ],
           "traktSeason": {
@@ -7982,6 +8031,125 @@
                 ],
                 "text": "Pace: Eps 56–76 • Anime: Eps 92–130 • Ch: 155–217"
               }
+            },
+            {
+              "id": "filler-alabasta-ace",
+              "label": "Filler: Extra Ace scenes (Episodes 98–99, 102)",
+              "kind": "filler",
+              "canonPath": false,
+              "isAlternative": false,
+              "defaultOpen": false,
+              "rating": null,
+              "notes": [
+                "Optional Alabasta desert filler with extra screen time for Ace (Skippable, non-canon)."
+              ],
+              "episodes": [
+                {
+                  "title": "Episode 098 - Enter the Desert Pirates! The Men Who Live Freely!",
+                  "fullTitle": "Enter the Desert Pirates! The Men Who Live Freely!",
+                  "rating": 6.8,
+                  "tierColor": "#F39C12",
+                  "pace": null,
+                  "paceNumber": null,
+                  "anime": "98",
+                  "chapters": null,
+                  "meta": "Anime 98 • Filler",
+                  "links": {
+                    "onepace": null,
+                    "stremio": "https://web.stremio.com/#/detail/series/tt0388629/tt0388629%3A7%3A7",
+                    "netflix": null,
+                    "mega": null,
+                    "drive": null,
+                    "nyaa": null,
+                    "other": null
+                  },
+                  "canon": false,
+                  "id": "filler:episode-98",
+                  "nonCanon": true,
+                  "runtime": 24,
+                  "runtimeSource": "anime",
+                  "traktAnime": [
+                    [
+                      4,
+                      98,
+                      856307
+                    ]
+                  ],
+                  "traktRating": 7.3,
+                  "traktVotes": 258,
+                  "traktRatingFrom": "anime"
+                },
+                {
+                  "title": "Episode 099 - False Fortitude! Camu, Rebel Soldier at Heart!",
+                  "fullTitle": "False Fortitude! Camu, Rebel Soldier at Heart!",
+                  "rating": 6.8,
+                  "tierColor": "#F39C12",
+                  "pace": null,
+                  "paceNumber": null,
+                  "anime": "99",
+                  "chapters": null,
+                  "meta": "Anime 99 • Filler",
+                  "links": {
+                    "onepace": null,
+                    "stremio": "https://web.stremio.com/#/detail/series/tt0388629/tt0388629%3A7%3A8",
+                    "netflix": null,
+                    "mega": null,
+                    "drive": null,
+                    "nyaa": null,
+                    "other": null
+                  },
+                  "canon": false,
+                  "id": "filler:episode-99",
+                  "nonCanon": true,
+                  "runtime": 24,
+                  "runtimeSource": "anime",
+                  "traktAnime": [
+                    [
+                      4,
+                      99,
+                      856308
+                    ]
+                  ],
+                  "traktRating": 7.2,
+                  "traktVotes": 251,
+                  "traktRatingFrom": "anime"
+                },
+                {
+                  "title": "Episode 102 - Ruins and Lost Ways! Vivi, Her Friends, and the Country's Form!",
+                  "fullTitle": "Ruins and Lost Ways! Vivi, Her Friends, and the Country's Form!",
+                  "rating": 7.0,
+                  "tierColor": "#F4D03F",
+                  "pace": null,
+                  "paceNumber": null,
+                  "anime": "102",
+                  "chapters": null,
+                  "meta": "Anime 102 • Filler",
+                  "links": {
+                    "onepace": null,
+                    "stremio": "https://web.stremio.com/#/detail/series/tt0388629/tt0388629%3A7%3A11",
+                    "netflix": null,
+                    "mega": null,
+                    "drive": null,
+                    "nyaa": null,
+                    "other": null
+                  },
+                  "canon": false,
+                  "id": "filler:episode-102",
+                  "nonCanon": true,
+                  "runtime": 24,
+                  "runtimeSource": "anime",
+                  "traktAnime": [
+                    [
+                      4,
+                      102,
+                      856311
+                    ]
+                  ],
+                  "traktRating": 7.4,
+                  "traktVotes": 256,
+                  "traktRatingFrom": "anime"
+                }
+              ]
             }
           ],
           "traktSeason": {
@@ -7989,6 +8157,268 @@
             "trakt": 523029
           },
           "traktRating": 8.0
+        },
+        {
+          "id": "filler-post-alabasta-crew",
+          "type": "filler",
+          "title": "Filler: Post-Alabasta Crew Episodes (131–135)",
+          "rating": 6.7,
+          "pace": null,
+          "anime": "131–135",
+          "chapters": null,
+          "isAlternative": false,
+          "groups": [
+            {
+              "id": "filler-post-alabasta-crew-main",
+              "label": "Post-Alabasta Crew Spotlights (Episodes 131–135)",
+              "kind": "filler",
+              "canonPath": false,
+              "isAlternative": false,
+              "defaultOpen": false,
+              "rating": 7.4,
+              "notes": [
+                "Standalone slice-of-life stories for Chopper, Nami, Sanji, Usopp, and Zoro. Ep 133 & Ep 135 are fan favorites (Skippable, non-canon)."
+              ],
+              "episodes": [
+                {
+                  "title": "Episode 131 - The First Patient! The Untold Story of the Rumble Ball!",
+                  "fullTitle": "The First Patient! The Untold Story of the Rumble Ball!",
+                  "rating": 7.0,
+                  "tierColor": "#F4D03F",
+                  "pace": null,
+                  "paceNumber": null,
+                  "anime": "131",
+                  "chapters": null,
+                  "meta": "Anime 131 • Filler",
+                  "links": {
+                    "onepace": null,
+                    "stremio": "https://web.stremio.com/#/detail/series/tt0388629/tt0388629%3A8%3A1",
+                    "netflix": null,
+                    "mega": null,
+                    "drive": null,
+                    "nyaa": null,
+                    "other": null
+                  },
+                  "canon": false,
+                  "id": "filler:episode-131",
+                  "nonCanon": true,
+                  "runtime": 24,
+                  "runtimeSource": "anime",
+                  "traktAnime": [
+                    [
+                      5,
+                      131,
+                      856340
+                    ]
+                  ],
+                  "traktRating": 7.5,
+                  "traktVotes": 231,
+                  "traktRatingFrom": "anime"
+                },
+                {
+                  "title": "Episode 132 - Uprising of the Navigator! For the Unyielding Dream!",
+                  "fullTitle": "Uprising of the Navigator! For the Unyielding Dream!",
+                  "rating": 6.5,
+                  "tierColor": "#F39C12",
+                  "pace": null,
+                  "paceNumber": null,
+                  "anime": "132",
+                  "chapters": null,
+                  "meta": "Anime 132 • Filler",
+                  "links": {
+                    "onepace": null,
+                    "stremio": "https://web.stremio.com/#/detail/series/tt0388629/tt0388629%3A8%3A2",
+                    "netflix": null,
+                    "mega": null,
+                    "drive": null,
+                    "nyaa": null,
+                    "other": null
+                  },
+                  "canon": false,
+                  "id": "filler:episode-132",
+                  "nonCanon": true,
+                  "runtime": 24,
+                  "runtimeSource": "anime",
+                  "traktAnime": [
+                    [
+                      5,
+                      132,
+                      856341
+                    ]
+                  ],
+                  "traktRating": 7.3,
+                  "traktVotes": 222,
+                  "traktRatingFrom": "anime"
+                },
+                {
+                  "title": "Episode 133 - A Recipe Handed Down! Sanji, the Iron Man of Curry!",
+                  "fullTitle": "A Recipe Handed Down! Sanji, the Iron Man of Curry!",
+                  "rating": 6.7,
+                  "tierColor": "#F39C12",
+                  "pace": null,
+                  "paceNumber": null,
+                  "anime": "133",
+                  "chapters": null,
+                  "meta": "Anime 133 • Filler",
+                  "links": {
+                    "onepace": null,
+                    "stremio": "https://web.stremio.com/#/detail/series/tt0388629/tt0388629%3A8%3A3",
+                    "netflix": null,
+                    "mega": null,
+                    "drive": null,
+                    "nyaa": null,
+                    "other": null
+                  },
+                  "canon": false,
+                  "id": "filler:episode-133",
+                  "nonCanon": true,
+                  "runtime": 24,
+                  "runtimeSource": "anime",
+                  "traktAnime": [
+                    [
+                      5,
+                      133,
+                      856342
+                    ]
+                  ],
+                  "traktRating": 7.4,
+                  "traktVotes": 213,
+                  "traktRatingFrom": "anime"
+                },
+                {
+                  "title": "Episode 134 - I Will Make it Bloom! Usopp, the Man, and the Eight-Foot Shell!",
+                  "fullTitle": "I Will Make it Bloom! Usopp, the Man, and the Eight-Foot Shell!",
+                  "rating": 6.7,
+                  "tierColor": "#F39C12",
+                  "pace": null,
+                  "paceNumber": null,
+                  "anime": "134",
+                  "chapters": null,
+                  "meta": "Anime 134 • Filler",
+                  "links": {
+                    "onepace": null,
+                    "stremio": "https://web.stremio.com/#/detail/series/tt0388629/tt0388629%3A8%3A4",
+                    "netflix": null,
+                    "mega": null,
+                    "drive": null,
+                    "nyaa": null,
+                    "other": null
+                  },
+                  "canon": false,
+                  "id": "filler:episode-134",
+                  "nonCanon": true,
+                  "runtime": 24,
+                  "runtimeSource": "anime",
+                  "traktAnime": [
+                    [
+                      5,
+                      134,
+                      856343
+                    ]
+                  ],
+                  "traktRating": 7.5,
+                  "traktVotes": 218,
+                  "traktRatingFrom": "anime"
+                },
+                {
+                  "title": "Episode 135 - The Fabled Pirate Hunter! Zoro, the Wandering Swordsman!",
+                  "fullTitle": "The Fabled Pirate Hunter! Zoro, the Wandering Swordsman!",
+                  "rating": 6.8,
+                  "tierColor": "#F39C12",
+                  "pace": null,
+                  "paceNumber": null,
+                  "anime": "135",
+                  "chapters": null,
+                  "meta": "Anime 135 • Filler",
+                  "links": {
+                    "onepace": null,
+                    "stremio": "https://web.stremio.com/#/detail/series/tt0388629/tt0388629%3A8%3A5",
+                    "netflix": null,
+                    "mega": null,
+                    "drive": null,
+                    "nyaa": null,
+                    "other": null
+                  },
+                  "canon": false,
+                  "id": "filler:episode-135",
+                  "nonCanon": true,
+                  "runtime": 24,
+                  "runtimeSource": "anime",
+                  "traktAnime": [
+                    [
+                      5,
+                      135,
+                      856344
+                    ]
+                  ],
+                  "traktRating": 7.5,
+                  "traktVotes": 209,
+                  "traktRatingFrom": "anime"
+                }
+              ]
+            }
+          ],
+          "traktRating": 7.4
+        },
+        {
+          "id": "one-piece-movie-02",
+          "type": "movie",
+          "title": "One Piece Movie 02: Clockwork Island Adventure",
+          "rating": 6.6,
+          "pace": null,
+          "anime": null,
+          "chapters": null,
+          "isAlternative": false,
+          "groups": [
+            {
+              "id": "one-piece-movie-02-main",
+              "label": "One Piece Movie 02: Clockwork Island Adventure",
+              "kind": "movie",
+              "canonPath": false,
+              "isAlternative": false,
+              "defaultOpen": true,
+              "rating": 7.2,
+              "notes": [],
+              "episodes": [
+                {
+                  "title": "One Piece Movie 02: Clockwork Island Adventure (2001)",
+                  "fullTitle": "One Piece: Clockwork Island Adventure",
+                  "rating": 6.6,
+                  "tierColor": "#F39C12",
+                  "pace": null,
+                  "paceNumber": null,
+                  "anime": "Original Movie",
+                  "chapters": null,
+                  "meta": "Anime Original Movie",
+                  "description": "Short, breezy early crew adventure (Skippable, non-canon).",
+                  "links": {
+                    "onepace": null,
+                    "stremio": "https://web.stremio.com/#/detail/movie/tt0832449/tt0832449",
+                    "netflix": null,
+                    "mega": null,
+                    "drive": null,
+                    "nyaa": null,
+                    "other": null
+                  },
+                  "canon": false,
+                  "id": "one-piece-movie-02-main:/detail/movie/tt0832449/tt0832449",
+                  "nonCanon": true,
+                  "imdbVotes": 4166,
+                  "traktMovie": {
+                    "slug": "one-piece-clockwork-island-adventure-2001",
+                    "trakt": 14151,
+                    "imdb": "tt0832449"
+                  },
+                  "traktRating": 7.2,
+                  "traktVotes": 888,
+                  "runtime": 60,
+                  "runtimeSource": "trakt",
+                  "released": "2001-03-03"
+                }
+              ]
+            }
+          ],
+          "traktRating": 7.2
         },
         {
           "id": "one-piece-movie-04",
@@ -13910,6 +14340,66 @@
             }
           ],
           "traktRating": 7.9
+        },
+        {
+          "id": "one-piece-movie-11",
+          "type": "movie",
+          "title": "One Piece Movie 11: 3D Straw Hat Chase",
+          "rating": 6.4,
+          "pace": null,
+          "anime": null,
+          "chapters": null,
+          "isAlternative": false,
+          "groups": [
+            {
+              "id": "one-piece-movie-11-main",
+              "label": "One Piece Movie 11: 3D Straw Hat Chase",
+              "kind": "movie",
+              "canonPath": false,
+              "isAlternative": false,
+              "defaultOpen": true,
+              "rating": 6.6,
+              "notes": [],
+              "episodes": [
+                {
+                  "title": "One Piece Movie 11: 3D Straw Hat Chase (2011)",
+                  "fullTitle": "One Piece 3D: Straw Hat Chase",
+                  "rating": 6.4,
+                  "tierColor": "#F39C12",
+                  "pace": null,
+                  "paceNumber": null,
+                  "anime": "Original Movie",
+                  "chapters": null,
+                  "meta": "Anime Original Movie • 3D CGI Short",
+                  "description": "Short 3D CGI movie (Skippable, non-canon). Safe to watch after Thriller Bark.",
+                  "links": {
+                    "onepace": null,
+                    "stremio": "https://web.stremio.com/#/detail/movie/tt1865467/tt1865467",
+                    "netflix": null,
+                    "mega": null,
+                    "drive": null,
+                    "nyaa": null,
+                    "other": null
+                  },
+                  "canon": false,
+                  "id": "one-piece-movie-11-main:/detail/movie/tt1865467/tt1865467",
+                  "nonCanon": true,
+                  "imdbVotes": 1797,
+                  "traktMovie": {
+                    "slug": "one-piece-mugiwara-chase-2011",
+                    "trakt": 58699,
+                    "imdb": "tt1865467"
+                  },
+                  "traktRating": 6.6,
+                  "traktVotes": 420,
+                  "runtime": 30,
+                  "runtimeSource": "trakt",
+                  "released": "2011-03-19"
+                }
+              ]
+            }
+          ],
+          "traktRating": 6.6
         },
         {
           "id": "special-strong-world-episode-0",
@@ -22895,6 +23385,126 @@
             "trakt": 523047
           },
           "traktRating": 8.0
+        },
+        {
+          "id": "special-adventure-of-nebulandia",
+          "type": "special",
+          "title": "Special: Adventure of Nebulandia",
+          "rating": 6.6,
+          "pace": null,
+          "anime": null,
+          "chapters": null,
+          "isAlternative": false,
+          "groups": [
+            {
+              "id": "special-adventure-of-nebulandia-main",
+              "label": "Special: Adventure of Nebulandia",
+              "kind": "special",
+              "canonPath": false,
+              "isAlternative": false,
+              "defaultOpen": true,
+              "rating": 7.4,
+              "notes": [],
+              "episodes": [
+                {
+                  "title": "Special: Adventure of Nebulandia (2015)",
+                  "fullTitle": "One Piece: Adventure of Nebulandia",
+                  "rating": 6.6,
+                  "tierColor": "#F39C12",
+                  "pace": null,
+                  "paceNumber": null,
+                  "anime": "Special",
+                  "chapters": null,
+                  "meta": "TV Special",
+                  "description": "Optional post-timeskip TV special featuring a comedic earlier foe (Skippable, non-canon).",
+                  "links": {
+                    "onepace": null,
+                    "stremio": "https://web.stremio.com/#/detail/movie/tt6609162/tt6609162",
+                    "netflix": null,
+                    "mega": null,
+                    "drive": null,
+                    "nyaa": null,
+                    "other": null
+                  },
+                  "canon": false,
+                  "id": "special-adventure-of-nebulandia-main:/detail/movie/tt6609162/tt6609162",
+                  "nonCanon": true,
+                  "imdbVotes": 1260,
+                  "traktMovie": {
+                    "slug": "one-piece-adventure-of-nebulandia-2015",
+                    "trakt": 989974,
+                    "imdb": "tt6609162"
+                  },
+                  "traktRating": 7.4,
+                  "traktVotes": 13,
+                  "runtime": 106,
+                  "runtimeSource": "trakt",
+                  "released": "2015-12-19"
+                }
+              ]
+            }
+          ],
+          "traktRating": 7.4
+        },
+        {
+          "id": "special-heart-of-gold",
+          "type": "special",
+          "title": "Special: Heart of Gold",
+          "rating": 6.9,
+          "pace": null,
+          "anime": null,
+          "chapters": null,
+          "isAlternative": false,
+          "groups": [
+            {
+              "id": "special-heart-of-gold-main",
+              "label": "Special: Heart of Gold",
+              "kind": "special",
+              "canonPath": false,
+              "isAlternative": false,
+              "defaultOpen": true,
+              "rating": 7.6,
+              "notes": [],
+              "episodes": [
+                {
+                  "title": "Special: Heart of Gold (2016)",
+                  "fullTitle": "One Piece: Heart of Gold",
+                  "rating": 6.9,
+                  "tierColor": "#F39C12",
+                  "pace": null,
+                  "paceNumber": null,
+                  "anime": "Special",
+                  "chapters": null,
+                  "meta": "TV Special • Film Gold Prequel",
+                  "description": "Feature-length TV special prequel leading into Film Gold (Skippable, non-canon).",
+                  "links": {
+                    "onepace": null,
+                    "stremio": "https://web.stremio.com/#/detail/movie/tt6425816/tt6425816",
+                    "netflix": null,
+                    "mega": null,
+                    "drive": null,
+                    "nyaa": null,
+                    "other": null
+                  },
+                  "canon": false,
+                  "id": "special-heart-of-gold-main:/detail/movie/tt6425816/tt6425816",
+                  "nonCanon": true,
+                  "imdbVotes": 2335,
+                  "traktMovie": {
+                    "slug": "one-piece-heart-of-gold-2016",
+                    "trakt": 280361,
+                    "imdb": "tt6425816"
+                  },
+                  "traktRating": 7.6,
+                  "traktVotes": 406,
+                  "runtime": 104,
+                  "runtimeSource": "trakt",
+                  "released": "2016-07-16"
+                }
+              ]
+            }
+          ],
+          "traktRating": 7.6
         },
         {
           "id": "special-film-gold-episode-0",

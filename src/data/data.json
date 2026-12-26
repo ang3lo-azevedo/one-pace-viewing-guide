@@ -17405,7 +17405,7 @@
                   ],
                   "links": {
                     "onepace": null,
-                    "stremio": null,
+                    "stremio": "https://web.stremio.com/#/detail/movie/tt5098548/tt5098548",
                     "netflix": null,
                     "mega": null,
                     "drive": null,

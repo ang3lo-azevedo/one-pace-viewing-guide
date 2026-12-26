@@ -5939,7 +5939,7 @@
               "kind": "filler",
               "canonPath": false,
               "isAlternative": false,
-              "defaultOpen": false,
+              "defaultOpen": true,
               "rating": null,
               "notes": [
                 "Quick, lighthearted Sanji cooking-contest one-off (Skippable, non-canon)."
@@ -5980,7 +5980,8 @@
                   "traktVotes": 337,
                   "traktRatingFrom": "anime"
                 }
-              ]
+              ],
+              "afterEpisode": "one-pace:loguetown-01"
             }
           ],
           "traktSeason": {
@@ -8034,11 +8035,11 @@
             },
             {
               "id": "filler-alabasta-ace",
-              "label": "Filler: Extra Ace scenes (Episodes 98–99, 102)",
+              "label": "Filler: Extra Ace scenes (Episodes 98–99)",
               "kind": "filler",
               "canonPath": false,
               "isAlternative": false,
-              "defaultOpen": false,
+              "defaultOpen": true,
               "rating": null,
               "notes": [
                 "Optional Alabasta desert filler with extra screen time for Ace (Skippable, non-canon)."
@@ -8113,7 +8114,23 @@
                   "traktRating": 7.2,
                   "traktVotes": 251,
                   "traktRatingFrom": "anime"
-                },
+                }
+              ],
+              "afterEpisode": "one-pace:alabasta-03"
+            },
+            {
+              "id": "filler-alabasta-102",
+              "label": "Filler: Extra Ace scenes (Episode 102)",
+              "kind": "filler",
+              "canonPath": false,
+              "isAlternative": false,
+              "defaultOpen": true,
+              "rating": null,
+              "notes": [
+                "Optional Alabasta desert filler episode (Skippable, non-canon)."
+              ],
+              "afterEpisode": "one-pace:alabasta-04",
+              "episodes": [
                 {
                   "title": "Episode 102 - Ruins and Lost Ways! Vivi, Her Friends, and the Country's Form!",
                   "fullTitle": "Ruins and Lost Ways! Vivi, Her Friends, and the Country's Form!",
@@ -25874,13 +25891,15 @@
             },
             {
               "id": "filler",
-              "label": "Filler",
+              "label": "Filler: Marine Rookies (Eps 780–782)",
               "kind": "filler",
               "canonPath": false,
               "isAlternative": false,
-              "defaultOpen": false,
+              "defaultOpen": true,
               "rating": null,
-              "notes": [],
+              "notes": [
+                "Takes place between anime 779 and 783 (right around Whole Cake Island 01). Skippable, non-canon."
+              ],
               "episodes": [
                 {
                   "title": "Marine Rookies (Eps 780–782)",
@@ -25928,7 +25947,8 @@
                   "runtime": 72,
                   "runtimeSource": "anime"
                 }
-              ]
+              ],
+              "afterEpisode": "one-pace:whole-cake-island-01"
             }
           ],
           "traktSeason": {

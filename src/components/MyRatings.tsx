@@ -105,6 +105,11 @@ export default function MyRatings() {
                               >
                                 {a.node.title.replace(/ Arc$/, '')}
                                 <span class="tabular-nums text-[#ed1c24]">{a.rating.toFixed(1)}</span>
+                                <Show when={a.avg != null}>
+                                  <span class="tabular-nums text-[11px] font-normal text-sea-500 dark:text-sea-400">
+                                    · avg {a.avg!.toFixed(2)}
+                                  </span>
+                                </Show>
                               </button>
                             )}
                           </For>

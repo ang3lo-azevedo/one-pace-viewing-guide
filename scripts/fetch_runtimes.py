@@ -160,8 +160,8 @@ def main():
     try:
         op = onepace_durations()
     except Exception as exc:
-        print(f"runtimes skipped (onepace.net unreachable): {exc}", file=sys.stderr)
-        sys.exit(0)
+        op = None
+        print(f"onepace.net runtimes skipped (keeping existing): {exc}", file=sys.stderr)
     try:
         anime = get("https://api.trakt.tv/shows/one-piece/seasons?extended=full,episodes", th)
         live = get(f"https://api.trakt.tv/shows/{LIVE_ACTION_SHOW}/seasons?extended=full,episodes", th)
@@ -199,6 +199,10 @@ def main():
             e["runtime"], e["runtimeSource"] = max(1, round((b - a) / 60)), "clip"
             counts["clip"] = counts.get("clip", 0) + 1
             continue
+        # Keep existing One Pace runtimes when onepace.net could not be reached.
+        if op is None and e.get("runtimeSource") == "onepace" and e.get("runtime"):
+            counts["onepace-kept"] = counts.get("onepace-kept", 0) + 1
+            continue
         e.pop("runtime", None)
         e.pop("runtimeSource", None)
         rt, src = None, None
@@ -210,7 +214,7 @@ def main():
         code = re.search(r"/onepace/([A-Z]+)_(\d+)$", e["links"].get("stremio") or "")
         if not slug and code and code.group(1) in STREMIO_ARCS:
             slug = f"{STREMIO_ARCS[code.group(1)]}-{int(code.group(2)):02d}"
-        if slug and slug in op:
+        if op is not None and slug and slug in op:
             rt, src = op[slug], "onepace"
         elif g["kind"] in ("netflix", "remake"):
             m = re.match(r"S(\d+)E(\d+)", title)

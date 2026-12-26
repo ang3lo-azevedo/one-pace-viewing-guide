@@ -20,7 +20,7 @@ export default function App() {
   const themeDark = () => (prefs.theme, isDark());
   // Jump to the last episode you watched once the list has rendered (unless viewing a shared snapshot).
   onMount(() => {
-    if (window.location.hash.startsWith('#share=')) return;
+    if (window.location.hash.startsWith('#share=') || window.location.hash.startsWith('#gist=')) return;
     setTimeout(() => restoreScroll() || (prefs.openAt === 'last' && scrollToFocus()), 60);
   });
 

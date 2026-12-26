@@ -10,7 +10,17 @@ import {
   snapshotToExportJSON,
   type SharedSnapshot,
 } from '../lib/share';
-import { fmtDate, fmtHours, fmtSpan } from '../lib/stats';
+import {
+  connectGist,
+  disconnectGist,
+  fetchGistSnapshot,
+  gistShareUrl,
+  gistState,
+  readGistIdFromHash,
+  syncGistNow,
+  updateGistPrefs,
+} from '../lib/gistSync';
+import { fmtDate, fmtDateTime, fmtHours, fmtSpan } from '../lib/stats';
 import { trakt } from '../store/trakt';
 import { RATING_WORDS } from './EpisodeRow';
 
@@ -26,32 +36,36 @@ function downloadJSON(filename: string, text: string) {
   URL.revokeObjectURL(url);
 }
 
-/** Header "Share" button that opens the share link / summary / backup modal. */
+/** Header "Share" button that opens the Live link (Gist) / Snapshot / Backup modal. */
 export function ShareButton() {
   const [open, setOpen] = createSignal(false);
-  const [name, setName] = createSignal(trakt.name || trakt.username || '');
-  const [url, setUrl] = createSignal('');
+  const [tab, setTab] = createSignal<'live' | 'snapshot'>('live');
+  const [name, setName] = createSignal(gistState().name || trakt.name || trakt.username || '');
+  const [token, setToken] = createSignal('');
+  const [existingId, setExistingId] = createSignal('');
+  const [snapUrl, setSnapUrl] = createSignal('');
   const [error, setError] = createSignal<string | null>(null);
   const [copied, setCopied] = createSignal<'link' | 'text' | null>(null);
   const [showText, setShowText] = createSignal(false);
 
   const counts = () => localShareCounts();
-  const summary = () => buildTextSummary(name(), url() || undefined);
+  const isLive = () => !!gistState().token && !!gistState().gistId;
+  const activeUrl = () => (tab() === 'live' && isLive() ? gistShareUrl() : snapUrl());
+  const summary = () => buildTextSummary(name(), activeUrl() || undefined);
 
-  const refreshUrl = async () => {
+  const refreshSnapUrl = async () => {
     setError(null);
     try {
-      setUrl(await buildShareUrl(name()));
+      setSnapUrl(await buildShareUrl(name()));
     } catch (e) {
       setError((e as Error).message);
     }
   };
 
   createEffect(() => {
-    if (!open()) return;
-    // Re-encode whenever name changes while open.
+    if (!open() || tab() !== 'snapshot') return;
     name();
-    void refreshUrl();
+    void refreshSnapUrl();
   });
 
   const copy = async (kind: 'link' | 'text', text: string) => {
@@ -61,6 +75,17 @@ export function ShareButton() {
       setTimeout(() => setCopied(null), 1800);
     } catch {
       setError('Could not copy automatically — select the text and copy manually.');
+    }
+  };
+
+  const handleConnect = async () => {
+    setError(null);
+    try {
+      await connectGist(token(), name(), existingId());
+      setToken('');
+      setExistingId('');
+    } catch (e) {
+      setError((e as Error).message);
     }
   };
 
@@ -75,12 +100,17 @@ export function ShareButton() {
       <button
         class="chip shrink-0 border-sea-600 font-semibold text-sea-200 hover:border-accent-400 hover:text-accent-400"
         onClick={() => {
-          if (!name() && (trakt.name || trakt.username)) setName(trakt.name || trakt.username || '');
+          if (!name() && (gistState().name || trakt.name || trakt.username))
+            setName(gistState().name || trakt.name || trakt.username || '');
+          setError(null);
           setOpen(true);
         }}
         title="Share your progress, ratings and tier list"
       >
         ↗ <span class="hidden sm:inline">Share</span>
+        <Show when={isLive()}>
+          <span class="ml-0.5 inline-block h-1.5 w-1.5 rounded-full bg-emerald-400" title="Live Gist share active" />
+        </Show>
       </button>
 
       <Show when={open()}>
@@ -107,10 +137,32 @@ export function ShareButton() {
               </button>
             </div>
 
-            <p class="mb-3 text-xs leading-relaxed text-sea-500 dark:text-sea-400">
-              Creates a read-only link containing your <b>{counts().watched}</b> watched entries, <b>{counts().ratings}</b> ratings,
-              and preferences — compressed right into the URL (no server or account needed). Opening it never overwrites the other person's progress.
-            </p>
+            <div class="mb-3 flex gap-1 border-b border-sea-200 dark:border-sea-800" role="tablist">
+              <button
+                role="tab"
+                aria-selected={tab() === 'live'}
+                class="-mb-px border-b-2 px-3 py-1.5 text-xs font-semibold transition-colors"
+                classList={{
+                  'border-accent-500 text-accent-600 dark:text-accent-300': tab() === 'live',
+                  'border-transparent text-sea-500 hover:text-sea-800 dark:text-sea-400 dark:hover:text-sea-100': tab() !== 'live',
+                }}
+                onClick={() => (setError(null), setTab('live'))}
+              >
+                Live link (synced)
+              </button>
+              <button
+                role="tab"
+                aria-selected={tab() === 'snapshot'}
+                class="-mb-px border-b-2 px-3 py-1.5 text-xs font-semibold transition-colors"
+                classList={{
+                  'border-accent-500 text-accent-600 dark:text-accent-300': tab() === 'snapshot',
+                  'border-transparent text-sea-500 hover:text-sea-800 dark:text-sea-400 dark:hover:text-sea-100': tab() !== 'snapshot',
+                }}
+                onClick={() => (setError(null), setTab('snapshot'))}
+              >
+                Snapshot link
+              </button>
+            </div>
 
             <label class="mb-3 block">
               <span class="mb-1 block text-[11px] font-bold uppercase tracking-widest text-sea-500 dark:text-sea-400">
@@ -121,39 +173,158 @@ export function ShareButton() {
                 maxlength={40}
                 placeholder="e.g. Angelo"
                 value={name()}
-                onInput={(e) => setName(e.currentTarget.value)}
+                onInput={(e) => {
+                  const v = e.currentTarget.value;
+                  setName(v);
+                  if (isLive()) updateGistPrefs({ name: v });
+                }}
                 class="w-full rounded-lg border border-sea-300 bg-white px-3 py-1.5 text-sm outline-none focus:border-accent-500 dark:border-sea-700 dark:bg-sea-950"
               />
             </label>
 
-            <Show when={error()}>
-              {(msg) => <p class="mb-3 rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-500">{msg()}</p>}
+            <Show when={error() || gistState().lastError}>
+              <p class="mb-3 rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-500">{error() || gistState().lastError}</p>
             </Show>
 
-            <div class="mb-3 space-y-2">
-              <div class="flex gap-2">
-                <input
-                  type="text"
-                  readonly
-                  value={url() || 'Generating link…'}
-                  onClick={(e) => e.currentTarget.select()}
-                  class="min-w-0 flex-1 rounded-lg border border-sea-300 bg-sea-100 px-2.5 py-1.5 font-mono text-[11px] text-sea-700 outline-none dark:border-sea-700 dark:bg-sea-950 dark:text-sea-200"
-                  aria-label="Shareable link"
-                />
-                <button
-                  class="btn-watch shrink-0 px-3 py-1.5 text-xs"
-                  disabled={!url()}
-                  onClick={() => copy('link', url())}
-                >
-                  {copied() === 'link' ? '✓ Copied' : 'Copy link'}
-                </button>
-              </div>
-              <Show when={url()}>
-                <div class="text-[10px] text-sea-400">
-                  Link length: {url().length.toLocaleString()} characters
+            <Show when={tab() === 'live'}>
+              <Show
+                when={isLive()}
+                fallback={
+                  <div class="mb-3 space-y-2.5 text-xs text-sea-500 dark:text-sea-400">
+                    <p class="leading-relaxed">
+                      Creates a short, unlisted <b>GitHub Gist</b> link containing all <b>{counts().watched}</b> watched entries,{' '}
+                      <b>{counts().ratings}</b> ratings, and preferences — and keeps it auto-synced as you watch.
+                      It also doubles as a permanent cloud backup outside Trakt.
+                    </p>
+                    <p class="leading-relaxed">
+                      Paste a GitHub token with only the <b>gist</b> scope (
+                      <a
+                        href="https://github.com/settings/tokens/new?scopes=gist&description=One+Pace+Viewing+Guide"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="font-semibold text-accent-500 hover:underline dark:text-accent-300"
+                      >
+                        create one here
+                      </a>
+                      ). It stays only in this browser and is never put in the link.
+                    </p>
+                    <input
+                      type="password"
+                      placeholder="ghp_... (gist permission only)"
+                      value={token()}
+                      onInput={(e) => setToken(e.currentTarget.value)}
+                      class="w-full rounded-lg border border-sea-300 bg-white px-3 py-1.5 font-mono text-xs text-sea-800 outline-none focus:border-accent-500 dark:border-sea-700 dark:bg-sea-950 dark:text-sea-100"
+                      aria-label="GitHub token"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Existing Gist ID (optional — leave blank to create a new one)"
+                      value={existingId()}
+                      onInput={(e) => setExistingId(e.currentTarget.value)}
+                      class="w-full rounded-lg border border-sea-300 bg-white px-3 py-1.5 font-mono text-xs text-sea-800 outline-none focus:border-accent-500 dark:border-sea-700 dark:bg-sea-950 dark:text-sea-100"
+                      aria-label="Existing Gist ID"
+                    />
+                    <button
+                      class="btn-watch w-full justify-center py-2 text-xs disabled:opacity-50"
+                      disabled={gistState().syncing || !token().trim()}
+                      onClick={() => void handleConnect()}
+                    >
+                      {gistState().syncing ? 'Connecting…' : existingId().trim() ? 'Connect Gist & sync now' : 'Create live link'}
+                    </button>
+                  </div>
+                }
+              >
+                <div class="mb-3 space-y-2.5">
+                  <div class="flex gap-2">
+                    <input
+                      type="text"
+                      readonly
+                      value={gistShareUrl()}
+                      onClick={(e) => e.currentTarget.select()}
+                      class="min-w-0 flex-1 rounded-lg border border-sea-300 bg-sea-100 px-2.5 py-1.5 font-mono text-[11px] text-sea-700 outline-none dark:border-sea-700 dark:bg-sea-950 dark:text-sea-200"
+                      aria-label="Live shareable link"
+                    />
+                    <button
+                      class="btn-watch shrink-0 px-3 py-1.5 text-xs"
+                      onClick={() => copy('link', gistShareUrl())}
+                    >
+                      {copied() === 'link' ? '✓ Copied' : 'Copy link'}
+                    </button>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-sea-500 dark:text-sea-400">
+                    <span class="font-semibold text-emerald-600 dark:text-emerald-400">
+                      {gistState().syncing ? 'Syncing…' : '● Live'}
+                    </span>
+                    <Show when={gistState().lastSyncedAt}>
+                      <span>Last synced {fmtDateTime(gistState().lastSyncedAt!)}</span>
+                    </Show>
+                    <a
+                      href={`https://gist.github.com/${gistState().gistId}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="text-accent-500 hover:underline dark:text-accent-300"
+                    >
+                      View Gist
+                    </a>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <label class="flex cursor-pointer items-center gap-1.5 text-xs text-sea-600 dark:text-sea-300">
+                      <input
+                        type="checkbox"
+                        class="h-4 w-4 accent-accent-500"
+                        checked={gistState().autoSync}
+                        onChange={(e) => updateGistPrefs({ autoSync: e.currentTarget.checked })}
+                      />
+                      Auto-sync changes
+                    </label>
+                    <button
+                      class="chip ml-auto border-sea-300 px-2.5 py-1 text-[11px] font-semibold text-sea-600 hover:border-accent-400 hover:text-accent-500 disabled:opacity-50 dark:border-sea-600 dark:text-sea-300"
+                      disabled={gistState().syncing}
+                      onClick={() => void syncGistNow(true)}
+                    >
+                      ↻ Sync now
+                    </button>
+                    <button
+                      class="chip border-sea-300 px-2.5 py-1 text-[11px] font-semibold text-red-500 hover:border-red-400 dark:border-sea-600"
+                      onClick={() => {
+                        if (confirm('Disconnect live Gist syncing on this browser? Your Gist on GitHub will not be deleted.')) disconnectGist();
+                      }}
+                    >
+                      Disconnect
+                    </button>
+                  </div>
                 </div>
               </Show>
-            </div>
+            </Show>
+
+            <Show when={tab() === 'snapshot'}>
+              <p class="mb-3 text-xs leading-relaxed text-sea-500 dark:text-sea-400">
+                A static snapshot of your <b>{counts().watched}</b> watched entries, <b>{counts().ratings}</b> ratings,
+                and preferences compressed right into the URL (no setup needed; does not auto-update).
+              </p>
+              <div class="mb-3 space-y-2">
+                <div class="flex gap-2">
+                  <input
+                    type="text"
+                    readonly
+                    value={snapUrl() || 'Generating link…'}
+                    onClick={(e) => e.currentTarget.select()}
+                    class="min-w-0 flex-1 rounded-lg border border-sea-300 bg-sea-100 px-2.5 py-1.5 font-mono text-[11px] text-sea-700 outline-none dark:border-sea-700 dark:bg-sea-950 dark:text-sea-200"
+                    aria-label="Snapshot link"
+                  />
+                  <button
+                    class="btn-watch shrink-0 px-3 py-1.5 text-xs"
+                    disabled={!snapUrl()}
+                    onClick={() => copy('link', snapUrl())}
+                  >
+                    {copied() === 'link' ? '✓ Copied' : 'Copy link'}
+                  </button>
+                </div>
+                <Show when={snapUrl()}>
+                  <div class="text-[10px] text-sea-400">Link length: {snapUrl().length.toLocaleString()} characters</div>
+                </Show>
+              </div>
+            </Show>
 
             <div class="flex flex-wrap gap-2 border-t border-sea-200 pt-3 dark:border-sea-800">
               <button
@@ -193,10 +364,37 @@ export function ShareButton() {
   );
 }
 
-/** Read-only banner/panel shown when opening a `#share=...` link. Never alters local data. */
+/** Read-only banner/panel shown when opening `#share=...` or `#gist=<id>`. Never alters local data. */
 export function SharedSnapshotView() {
   const [snap, setSnap] = createSignal<SharedSnapshot | null>(null);
-  const load = () => void readShareFromHash().then((s) => setSnap(s));
+  const [gistId, setGistId] = createSignal<string | null>(null);
+  const [loading, setLoading] = createSignal(false);
+  const [loadError, setLoadError] = createSignal<string | null>(null);
+
+  const loadGist = async (id: string) => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      setSnap(await fetchGistSnapshot(id));
+    } catch (e) {
+      setSnap(null);
+      setLoadError((e as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const load = () => {
+    const id = readGistIdFromHash();
+    if (id) {
+      setGistId(id);
+      void loadGist(id);
+      return;
+    }
+    setGistId(null);
+    setLoadError(null);
+    void readShareFromHash().then((s) => setSnap(s));
+  };
 
   onMount(() => {
     load();
@@ -208,174 +406,210 @@ export function SharedSnapshotView() {
   const close = () => {
     clearShareHash();
     setSnap(null);
+    setGistId(null);
+    setLoadError(null);
   };
 
   return (
-    <Show when={snap() && data()}>
-      {(d) => (
-        <section class="card space-y-4 border-2 border-accent-500/60 p-4 sm:p-5">
-          <div class="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <div class="text-[11px] font-bold uppercase tracking-widest text-accent-600 dark:text-accent-400">
-                Shared progress · read-only
-              </div>
-              <h2 class="font-display text-xl font-black">
-                {snap()!.n ? `${snap()!.n}'s One Pace Voyage` : 'Shared One Pace Voyage'}
-              </h2>
-              <div class="text-xs text-sea-500 dark:text-sea-400">
-                Snapshot from {fmtDate(snap()!.at * 1000)}
-                {d().first != null ? ` · Started ${fmtDate(d().first!)}` : ''}
-                {d().last != null ? ` · Last watched ${fmtDate(d().last!)}` : ''}
-                {' · '}Your own progress is untouched.
-              </div>
-            </div>
-            <div class="flex flex-wrap gap-1.5">
-              <button
-                class="chip border-sea-300 text-xs font-semibold text-sea-700 hover:border-accent-400 hover:text-accent-500 dark:border-sea-600 dark:text-sea-200"
-                onClick={() =>
-                  downloadJSON(
-                    `one-pace-shared-${(snap()!.n || 'voyage').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.json`,
-                    snapshotToExportJSON(snap()!),
-                  )
-                }
-              >
-                ⭳ Download .json
-              </button>
-              <button
-                class="chip border-accent-500 bg-accent-500 text-xs font-semibold text-white hover:opacity-90"
-                onClick={close}
-              >
-                Close
-              </button>
-            </div>
-          </div>
+    <>
+      <Show when={loading() && !snap()}>
+        <div class="card border-2 border-accent-500/40 px-4 py-3 text-sm text-sea-500 dark:text-sea-400">
+          Loading shared progress…
+        </div>
+      </Show>
 
-          <div>
-            <div class="mb-1 flex items-end justify-between gap-3">
+      <Show when={loadError()}>
+        {(msg) => (
+          <div class="card flex flex-wrap items-center justify-between gap-2 border-2 border-red-500/40 px-4 py-3 text-sm text-red-500">
+            <span>{msg()}</span>
+            <button class="chip border-sea-300 text-xs text-sea-600 dark:border-sea-600 dark:text-sea-200" onClick={close}>
+              Close
+            </button>
+          </div>
+        )}
+      </Show>
+
+      <Show when={snap() && data()}>
+        {(d) => (
+          <section class="card space-y-4 border-2 border-accent-500/60 p-4 sm:p-5">
+            <div class="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <div class="text-xs font-bold uppercase tracking-widest text-accent-600 dark:text-accent-400">Canon route</div>
-                <div class="text-sm text-sea-500 dark:text-sea-400">
-                  {d().canonWatched} of {d().canonTotal} episodes watched · % by watch time
+                <div class="text-[11px] font-bold uppercase tracking-widest text-accent-600 dark:text-accent-400">
+                  {gistId() ? 'Live shared progress · read-only' : 'Shared progress · read-only'}
                 </div>
-              </div>
-              <div class="font-display text-3xl font-black tabular-nums text-accent-600 dark:text-accent-400">
-                {d().canonPct.toFixed(1)}%
-              </div>
-            </div>
-            <div class="h-3 overflow-hidden rounded-full bg-sea-200 dark:bg-sea-800">
-              <div class="voyage-fill h-full rounded-full" style={{ width: `${Math.max(d().canonPct, 1.5)}%` }} />
-            </div>
-          </div>
-
-          <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <div class="rounded-lg bg-sea-100 px-3 py-2 dark:bg-sea-950/60">
-              <div class="font-display text-lg font-black tabular-nums text-accent-600 dark:text-accent-300">{fmtSpan(d().minDone)}</div>
-              <div class="text-[10px] font-semibold uppercase tracking-wide text-sea-500 dark:text-sea-400">Watched</div>
-            </div>
-            <div class="rounded-lg bg-sea-100 px-3 py-2 dark:bg-sea-950/60">
-              <div class="font-display text-lg font-black tabular-nums text-accent-600 dark:text-accent-300">
-                {d().totalWatched}/{d().totalEntries}
-              </div>
-              <div class="text-[10px] font-semibold uppercase tracking-wide text-sea-500 dark:text-sea-400">Entries</div>
-            </div>
-            <div class="rounded-lg bg-sea-100 px-3 py-2 dark:bg-sea-950/60">
-              <div class="font-display text-lg font-black tabular-nums text-accent-600 dark:text-accent-300">
-                {d().islandsConquered}/{d().islandsTotal}
-              </div>
-              <div class="text-[10px] font-semibold uppercase tracking-wide text-sea-500 dark:text-sea-400">Islands</div>
-            </div>
-            <div class="rounded-lg bg-sea-100 px-3 py-2 dark:bg-sea-950/60">
-              <div class="font-display text-lg font-black tabular-nums text-accent-600 dark:text-accent-300">
-                {d().sagasConquered}/{d().sagasTotal}
-              </div>
-              <div class="text-[10px] font-semibold uppercase tracking-wide text-sea-500 dark:text-sea-400">Sagas</div>
-            </div>
-          </div>
-
-          <Show when={d().show}>
-            {(s) => (
-              <div class="flex flex-wrap items-end gap-x-6 gap-y-2 border-t border-sea-200 pt-3 dark:border-sea-800">
-                <div>
-                  <div class="text-[11px] font-bold uppercase tracking-widest text-sea-500 dark:text-sea-400">Show rating</div>
-                  <div class="flex items-baseline gap-2">
-                    <span class="font-display text-3xl font-black text-[#ed1c24]">{s().avg.toFixed(1)}</span>
-                    <span class="text-sm text-sea-500 dark:text-sea-400">/ 10 · {word(s().avg)}</span>
-                  </div>
+                <h2 class="font-display text-xl font-black">
+                  {snap()!.n ? `${snap()!.n}'s One Pace Voyage` : 'Shared One Pace Voyage'}
+                </h2>
+                <div class="text-xs text-sea-500 dark:text-sea-400">
+                  {gistId() ? 'Updated ' : 'Snapshot from '}
+                  {fmtDateTime(snap()!.at * 1000)}
+                  {d().first != null ? ` · Started ${fmtDate(d().first!)}` : ''}
+                  {d().last != null ? ` · Last watched ${fmtDate(d().last!)}` : ''}
+                  {' · '}Your own progress is untouched.
                 </div>
-                <div class="text-xs leading-relaxed text-sea-500 dark:text-sea-400">
-                  From {s().count} ratings ({fmtHours(s().min)} of watching), weighted by length.
-                  <Show when={d().community}>
-                    {(c) => (
-                      <>
-                        <br />
-                        Trakt users give the same episodes {c().avg.toFixed(1)}.
-                      </>
-                    )}
-                  </Show>
-                </div>
-              </div>
-            )}
-          </Show>
-
-          <Show when={d().tiers.length}>
-            <div>
-              <div class="mb-2 text-[11px] font-bold uppercase tracking-widest text-sea-500 dark:text-sea-400">Arc tier list</div>
-              <div class="overflow-hidden rounded-lg border border-sea-200 dark:border-sea-800">
-                <For each={d().tiers}>
-                  {(t) => (
-                    <div class="flex border-b border-sea-200 last:border-b-0 dark:border-sea-800">
-                      <div
-                        class="flex w-12 shrink-0 flex-col items-center justify-center py-2 font-display text-xl font-black text-sea-900"
-                        style={{ background: t.color }}
-                      >
-                        {t.label}
-                        <span class="text-[9px] font-bold opacity-70">{t.min ? `${t.min}+` : '<6'}</span>
-                      </div>
-                      <div class="flex min-w-0 flex-1 flex-wrap gap-1.5 bg-sea-50 p-2 dark:bg-sea-950/40">
-                        <For each={t.arcs}>
-                          {(a) => (
-                            <span
-                              class="inline-flex items-center gap-1.5 rounded-md border border-sea-200 bg-white px-2 py-1 text-xs font-semibold text-sea-700 dark:border-sea-700 dark:bg-sea-900 dark:text-sea-200"
-                              title={`Rated ${a.node.title} ${a.rating} (${word(a.rating)})${a.avg != null ? ` · episode avg ${a.avg.toFixed(2)}` : ''}`}
-                            >
-                              {a.node.title.replace(/ Arc$/, '')}
-                              <span class="tabular-nums text-[#ed1c24]">{a.rating.toFixed(1)}</span>
-                            </span>
-                          )}
-                        </For>
-                      </div>
-                    </div>
-                  )}
-                </For>
-              </div>
-            </div>
-          </Show>
-
-          <Show when={d().arcProgress.length}>
-            <div class="border-t border-sea-200 pt-3 dark:border-sea-800">
-              <div class="mb-2 text-[11px] font-bold uppercase tracking-widest text-sea-500 dark:text-sea-400">
-                Arcs started ({d().arcProgress.length})
               </div>
               <div class="flex flex-wrap gap-1.5">
-                <For each={d().arcProgress}>
-                  {(a) => (
-                    <span
-                      class="rounded-md border px-2 py-0.5 text-xs font-semibold tabular-nums"
-                      classList={{
-                        'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300': a.done === a.total,
-                        'border-sea-200 bg-sea-100 text-sea-700 dark:border-sea-700 dark:bg-sea-900 dark:text-sea-200': a.done < a.total,
-                      }}
-                    >
-                      {a.done === a.total ? '✓ ' : ''}
-                      {a.title} {a.done}/{a.total}
-                    </span>
-                  )}
-                </For>
+                <Show when={gistId()}>
+                  <button
+                    class="chip border-sea-300 text-xs font-semibold text-sea-700 hover:border-accent-400 hover:text-accent-500 disabled:opacity-50 dark:border-sea-600 dark:text-sea-200"
+                    disabled={loading()}
+                    onClick={() => void loadGist(gistId()!)}
+                  >
+                    {loading() ? 'Refreshing…' : '↻ Refresh'}
+                  </button>
+                </Show>
+                <button
+                  class="chip border-sea-300 text-xs font-semibold text-sea-700 hover:border-accent-400 hover:text-accent-500 dark:border-sea-600 dark:text-sea-200"
+                  onClick={() =>
+                    downloadJSON(
+                      `one-pace-shared-${(snap()!.n || 'voyage').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.json`,
+                      snapshotToExportJSON(snap()!),
+                    )
+                  }
+                >
+                  ⭳ Download .json
+                </button>
+                <button
+                  class="chip border-accent-500 bg-accent-500 text-xs font-semibold text-white hover:opacity-90"
+                  onClick={close}
+                >
+                  Close
+                </button>
               </div>
             </div>
-          </Show>
-        </section>
-      )}
-    </Show>
+
+            <div>
+              <div class="mb-1 flex items-end justify-between gap-3">
+                <div>
+                  <div class="text-xs font-bold uppercase tracking-widest text-accent-600 dark:text-accent-400">Canon route</div>
+                  <div class="text-sm text-sea-500 dark:text-sea-400">
+                    {d().canonWatched} of {d().canonTotal} episodes watched · % by watch time
+                  </div>
+                </div>
+                <div class="font-display text-3xl font-black tabular-nums text-accent-600 dark:text-accent-400">
+                  {d().canonPct.toFixed(1)}%
+                </div>
+              </div>
+              <div class="h-3 overflow-hidden rounded-full bg-sea-200 dark:bg-sea-800">
+                <div class="voyage-fill h-full rounded-full" style={{ width: `${Math.max(d().canonPct, 1.5)}%` }} />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div class="rounded-lg bg-sea-100 px-3 py-2 dark:bg-sea-950/60">
+                <div class="font-display text-lg font-black tabular-nums text-accent-600 dark:text-accent-300">{fmtSpan(d().minDone)}</div>
+                <div class="text-[10px] font-semibold uppercase tracking-wide text-sea-500 dark:text-sea-400">Watched</div>
+              </div>
+              <div class="rounded-lg bg-sea-100 px-3 py-2 dark:bg-sea-950/60">
+                <div class="font-display text-lg font-black tabular-nums text-accent-600 dark:text-accent-300">
+                  {d().totalWatched}/{d().totalEntries}
+                </div>
+                <div class="text-[10px] font-semibold uppercase tracking-wide text-sea-500 dark:text-sea-400">Entries</div>
+              </div>
+              <div class="rounded-lg bg-sea-100 px-3 py-2 dark:bg-sea-950/60">
+                <div class="font-display text-lg font-black tabular-nums text-accent-600 dark:text-accent-300">
+                  {d().islandsConquered}/{d().islandsTotal}
+                </div>
+                <div class="text-[10px] font-semibold uppercase tracking-wide text-sea-500 dark:text-sea-400">Islands</div>
+              </div>
+              <div class="rounded-lg bg-sea-100 px-3 py-2 dark:bg-sea-950/60">
+                <div class="font-display text-lg font-black tabular-nums text-accent-600 dark:text-accent-300">
+                  {d().sagasConquered}/{d().sagasTotal}
+                </div>
+                <div class="text-[10px] font-semibold uppercase tracking-wide text-sea-500 dark:text-sea-400">Sagas</div>
+              </div>
+            </div>
+
+            <Show when={d().show}>
+              {(s) => (
+                <div class="flex flex-wrap items-end gap-x-6 gap-y-2 border-t border-sea-200 pt-3 dark:border-sea-800">
+                  <div>
+                    <div class="text-[11px] font-bold uppercase tracking-widest text-sea-500 dark:text-sea-400">Show rating</div>
+                    <div class="flex items-baseline gap-2">
+                      <span class="font-display text-3xl font-black text-[#ed1c24]">{s().avg.toFixed(1)}</span>
+                      <span class="text-sm text-sea-500 dark:text-sea-400">/ 10 · {word(s().avg)}</span>
+                    </div>
+                  </div>
+                  <div class="text-xs leading-relaxed text-sea-500 dark:text-sea-400">
+                    From {s().count} ratings ({fmtHours(s().min)} of watching), weighted by length.
+                    <Show when={d().community}>
+                      {(c) => (
+                        <>
+                          <br />
+                          Trakt users give the same episodes {c().avg.toFixed(1)}.
+                        </>
+                      )}
+                    </Show>
+                  </div>
+                </div>
+              )}
+            </Show>
+
+            <Show when={d().tiers.length}>
+              <div>
+                <div class="mb-2 text-[11px] font-bold uppercase tracking-widest text-sea-500 dark:text-sea-400">Arc tier list</div>
+                <div class="overflow-hidden rounded-lg border border-sea-200 dark:border-sea-800">
+                  <For each={d().tiers}>
+                    {(t) => (
+                      <div class="flex border-b border-sea-200 last:border-b-0 dark:border-sea-800">
+                        <div
+                          class="flex w-12 shrink-0 flex-col items-center justify-center py-2 font-display text-xl font-black text-sea-900"
+                          style={{ background: t.color }}
+                        >
+                          {t.label}
+                          <span class="text-[9px] font-bold opacity-70">{t.min ? `${t.min}+` : '<6'}</span>
+                        </div>
+                        <div class="flex min-w-0 flex-1 flex-wrap gap-1.5 bg-sea-50 p-2 dark:bg-sea-950/40">
+                          <For each={t.arcs}>
+                            {(a) => (
+                              <span
+                                class="inline-flex items-center gap-1.5 rounded-md border border-sea-200 bg-white px-2 py-1 text-xs font-semibold text-sea-700 dark:border-sea-700 dark:bg-sea-900 dark:text-sea-200"
+                                title={`Rated ${a.node.title} ${a.rating} (${word(a.rating)})${a.avg != null ? ` · episode avg ${a.avg.toFixed(2)}` : ''}`}
+                              >
+                                {a.node.title.replace(/ Arc$/, '')}
+                                <span class="tabular-nums text-[#ed1c24]">{a.rating.toFixed(1)}</span>
+                                <Show when={a.avg != null}>
+                                  <span class="tabular-nums text-[11px] font-normal text-sea-500 dark:text-sea-400">
+                                    · avg {a.avg!.toFixed(2)}
+                                  </span>
+                                </Show>
+                              </span>
+                            )}
+                          </For>
+                        </div>
+                      </div>
+                    )}
+                  </For>
+                </div>
+              </div>
+            </Show>
+
+            <Show when={d().arcProgress.length}>
+              <div class="border-t border-sea-200 pt-3 dark:border-sea-800">
+                <div class="mb-2 text-[11px] font-bold uppercase tracking-widest text-sea-500 dark:text-sea-400">
+                  Arcs started ({d().arcProgress.length})
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                  <For each={d().arcProgress}>
+                    {(a) => (
+                      <span
+                        class="rounded-md border px-2 py-0.5 text-xs font-semibold tabular-nums"
+                        classList={{
+                          'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300': a.done === a.total,
+                          'border-sea-200 bg-sea-100 text-sea-700 dark:border-sea-700 dark:bg-sea-900 dark:text-sea-200': a.done < a.total,
+                        }}
+                      >
+                        {a.done === a.total ? '✓ ' : ''}
+                        {a.title} {a.done}/{a.total}
+                      </span>
+                    )}
+                  </For>
+                </div>
+              </div>
+            </Show>
+          </section>
+        )}
+      </Show>
+    </>
   );
 }

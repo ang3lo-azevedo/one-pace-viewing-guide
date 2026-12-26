@@ -107,12 +107,9 @@ export async function buildShareUrl(name?: string): Promise<string> {
   return `${window.location.origin}${window.location.pathname}${HASH_PREFIX}${encoded}`;
 }
 
-/** Decode a `#share=...` link from the current URL hash, or return null if absent/invalid. */
-export async function readShareFromHash(): Promise<SharedSnapshot | null> {
-  const hash = window.location.hash;
-  if (!hash.startsWith(HASH_PREFIX)) return null;
+/** Validate and normalize a parsed snapshot object from JSON. */
+export function parseSnapshotText(raw: string): SharedSnapshot | null {
   try {
-    const raw = await decompress(hash.slice(HASH_PREFIX.length));
     const parsed = JSON.parse(raw);
     if (!parsed || parsed.v !== 1 || typeof parsed.w !== 'object' || parsed.w === null || Array.isArray(parsed.w)) return null;
     const w: Record<string, number> = {};
@@ -133,6 +130,17 @@ export async function readShareFromHash(): Promise<SharedSnapshot | null> {
       r: Object.keys(r).length ? r : undefined,
       p: parsed.p && typeof parsed.p === 'object' ? parsed.p : undefined,
     };
+  } catch {
+    return null;
+  }
+}
+
+/** Decode a `#share=...` link from the current URL hash, or return null if absent/invalid. */
+export async function readShareFromHash(): Promise<SharedSnapshot | null> {
+  const hash = window.location.hash;
+  if (!hash.startsWith(HASH_PREFIX)) return null;
+  try {
+    return parseSnapshotText(await decompress(hash.slice(HASH_PREFIX.length)));
   } catch {
     return null;
   }

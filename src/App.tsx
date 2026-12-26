@@ -107,6 +107,23 @@ export default function App() {
             {guide.meta.episodeCount} entries · {guide.meta.paceNumberedCount} canon Pace episodes ·
             data updated {guide.meta.generatedAt}
           </p>
+          <p class="mt-1 font-mono text-[11px]">
+            v{__APP_VERSION__}{' '}
+            <Show when={__APP_COMMIT__ !== 'dev'} fallback={<span>({__APP_COMMIT__})</span>}>
+              (
+              <a
+                href={`https://github.com/ang3lo-azevedo/one-pace-viewing-guide/commit/${__APP_COMMIT__}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="text-accent-500 hover:underline dark:text-accent-400"
+                title="View this commit on GitHub"
+              >
+                {__APP_COMMIT__}
+              </a>
+              )
+            </Show>
+            {' · '}built {__APP_BUILT_AT__}
+          </p>
         </footer>
       </main>
     </div>

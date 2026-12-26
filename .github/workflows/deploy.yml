@@ -23,6 +23,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Full history so Vite can compute the auto-incrementing version and changelog.
+          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version: 24

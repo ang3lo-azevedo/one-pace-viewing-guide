@@ -25,7 +25,9 @@ export const versionChoice: Versions = (() => {
 // A section can belong to several picks: "adventures:onepace|both".
 const isAltVersion = (version: string) => {
   const [set, values] = version.split(':');
-  return !values.split('|').includes(versionChoice[set]);
+  // Hybrid Fish-Man Island uses One Piece Log except for Log 21, which is swapped out below.
+  const pick = set === 'fishman' && versionChoice[set] === 'hybrid' ? 'log' : versionChoice[set];
+  return !values.split('|').includes(pick);
 };
 const altLabel = (label: string, alt: boolean) => {
   const base = label.replace(/\s*\(Alternative\)\s*$/i, '');
@@ -56,6 +58,56 @@ for (const saga of guide.sagas)
       if (versionSet.get(group.version.split(':')[0])?.canon) for (const ep of group.episodes) ep.canon = !alt;
     }
   }
+// Hybrid Fish-Man Island: swap the rushed Log 21 finale (Ch. 650–653) for One Pace FMI 23–24.
+if (versionChoice.fishman === 'hybrid')
+  for (const saga of guide.sagas)
+    for (const node of saga.nodes) {
+      if (node.id !== 'fish-man-island-arc') continue;
+      const logGroup = node.groups.find((g) => g.id === 'one-piece-log');
+      const paceGroup = node.groups.find((g) => g.id === 'one-pace-alternative' && !g.afterEpisode);
+      if (!logGroup || !paceGroup) continue;
+      const log21 = logGroup.episodes.filter((e) => e.id.endsWith('%3A21'));
+      const fmiFinale = paceGroup.episodes.filter(
+        (e) => e.id === 'one-pace-alternative:fishman-island-23' || e.id === 'one-pace-alternative:fishman-island-24',
+      );
+      if (!log21.length || !fmiFinale.length) continue;
+      logGroup.episodes = logGroup.episodes.filter((e) => !log21.includes(e));
+      logGroup.label = 'One Piece Log (04–20)';
+      for (const ep of log21) ep.canon = false;
+      paceGroup.episodes = paceGroup.episodes.filter((e) => !fmiFinale.includes(e));
+      paceGroup.label = 'One Pace - Fish-Man Island (01–22) (Alternative)';
+      for (const ep of fmiFinale) ep.canon = true;
+      node.groups.push(
+        {
+          id: 'one-pace-fmi-finale',
+          uid: `${paceGroup.uid}.finale`,
+          label: 'One Pace - Fish-Man Island (23–24)',
+          kind: 'onepace',
+          canonPath: true,
+          isAlternative: false,
+          defaultOpen: true,
+          rating: fmiFinale.some((e) => e.traktRating != null)
+            ? Math.round((fmiFinale.reduce((s, e) => s + (e.traktRating ?? 0), 0) / fmiFinale.filter((e) => e.traktRating != null).length) * 10) / 10
+            : null,
+          notes: ['Replaces the rushed Log 21 finale (exact handoff: Ch. 649 → 650).'],
+          episodes: fmiFinale,
+          version: 'fishman:onepace',
+        },
+        {
+          id: 'one-piece-log-21',
+          uid: `${logGroup.uid}.21`,
+          label: 'One Piece Log (21) (Alternative)',
+          kind: 'log',
+          canonPath: false,
+          isAlternative: true,
+          defaultOpen: false,
+          rating: log21[0].traktRating ?? null,
+          notes: ['Skipped in hybrid mode: this finale rushes Ch. 650–653. Watch One Pace Fish-Man Island 23–24 above instead.'],
+          episodes: log21,
+          version: 'fishman:log',
+        },
+      );
+    }
 // The picked version comes first in its arc (stable, so everything else keeps its order).
 for (const saga of guide.sagas)
   for (const node of saga.nodes) {

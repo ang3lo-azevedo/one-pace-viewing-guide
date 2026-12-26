@@ -436,7 +436,10 @@ export function SharedSnapshotView() {
     if (p.canonOnly) parts.push('Main route only');
     if (p.hideNonCanon) parts.push('Non-canon hidden');
     if (p.hiddenExtras?.length) parts.push(`Hidden: ${p.hiddenExtras.join(', ')}`);
-    if (p.versions?.fishman) parts.push(`Fish-Man Island: ${p.versions.fishman === 'log' ? 'One Piece Log' : 'One Pace'}`);
+    if (p.versions?.fishman)
+      parts.push(
+        `Fish-Man Island: ${p.versions.fishman === 'log' ? 'One Piece Log' : p.versions.fishman === 'hybrid' ? 'Log + Pace finale' : 'One Pace'}`,
+      );
     if (p.goalDate) parts.push(`Goal: ${p.goalName || 'Custom'} (${p.goalDate})`);
     return parts.length ? parts.join(' · ') : null;
   });

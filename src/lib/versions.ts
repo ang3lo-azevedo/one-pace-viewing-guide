@@ -28,6 +28,7 @@ export const VERSION_SETS: VersionSet[] = [
     canon: true,
     options: [
       { value: 'log', label: 'One Piece Log', title: 'The official 21-episode remaster' },
+      { value: 'hybrid', label: 'Log + Pace finale', title: 'One Piece Log 01–20, then One Pace Fish-Man Island 23–24 (skips the rushed Log 21)' },
       { value: 'onepace', label: 'One Pace', title: 'The One Pace edit (Return to Sabaody and Fish-Man Island)' },
     ],
   },

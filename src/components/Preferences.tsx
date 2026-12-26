@@ -2,6 +2,16 @@ import { For, Show, createSignal, type JSX } from 'solid-js';
 import { prefs, setPrefs, setStremioAddon, setVersion, toggleExtra, type Prefs } from '../store/prefs';
 import { prefsSyncState } from '../store/prefsSync';
 import { isConnected } from '../store/trakt';
+import {
+  connectStremioKey,
+  connectStremioLogin,
+  disconnectStremio,
+  isStremioConnected,
+  pushAllWatchedToStremio,
+  setStremioAutoSync,
+  stremio,
+} from '../store/stremio';
+import { fmtDateTime } from '../lib/stats';
 import { VERSION_SETS } from '../lib/versions';
 import { LINK_LABEL } from '../lib/links';
 import { EXTRA_LABELS, type ExtraCategory } from '../lib/guide';
@@ -73,7 +83,7 @@ const TABS = [
   { id: 'content', label: 'Content' },
   { id: 'versions', label: 'Versions' },
   { id: 'progress', label: 'Progress & goal' },
-  { id: 'trakt', label: 'Trakt' },
+  { id: 'trakt', label: 'Sync' },
 ] as const;
 type Tab = (typeof TABS)[number]['id'];
 const TAB_KEY = 'op-prefs-tab';
@@ -90,6 +100,11 @@ export default function Preferences() {
     setTab(t);
     sessionStorage.setItem(TAB_KEY, t);
   };
+  const [stremioMode, setStremioMode] = createSignal<'key' | 'login'>('key');
+  const [stremioKey, setStremioKey] = createSignal('');
+  const [stremioEmail, setStremioEmail] = createSignal('');
+  const [stremioPass, setStremioPass] = createSignal('');
+  const [stremioUiErr, setStremioUiErr] = createSignal<string | null>(null);
   return (
     <div class="card overflow-hidden" id="preferences" data-open-key={open() ? 'prefs' : undefined} data-open-title="Preferences">
       <button
@@ -445,6 +460,162 @@ export default function Preferences() {
                         : 'Synced through a private list on your Trakt account. Turning this on takes the preferences already saved there. The theme and where the site opens stay per device.'
                 }
               />
+              <p class="mt-1 mb-4 text-[11px] leading-snug text-sea-500 dark:text-sea-400">
+                <b>Tip (official Stremio ↔ Trakt):</b> Connect your same Trakt account in <b>Stremio → Settings → Integrations → Trakt</b> to auto-sync official IMDb entries (original anime, movies, specials, Live Action). Custom One Pace addon episodes require the optional direct sync below.
+              </p>
+
+              <div class="border-t border-sea-200 pt-4 dark:border-sea-800">
+                <div class="mb-1 flex items-center gap-2">
+                  <span class="text-sm font-semibold text-sea-800 dark:text-sea-100">Stremio direct sync</span>
+                  <span class="rounded border border-amber-400/50 px-1.5 py-[1px] text-[10px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-300">
+                    Unofficial · Beta
+                  </span>
+                </div>
+                <p class="mb-3 text-[11px] leading-snug text-sea-500 dark:text-sea-400">
+                  Marks episodes watched directly in your Stremio account — <b>including One Pace addon episodes</b> (uses the addon picked under <b>Watching → Stremio addon</b>: <code>{prefs.stremioAddon === 'e6ip' ? 'onepace.e6ip.com' : 'onepace.arl.sh'}</code>). Short clip entries are skipped.
+                </p>
+
+                <Show when={stremioUiErr() || stremio().lastError}>
+                  <p class="mb-2 rounded-md bg-red-500/10 px-3 py-2 text-[11px] text-red-500">{stremioUiErr() || stremio().lastError}</p>
+                </Show>
+                <Show when={stremio().lastMessage && !stremio().lastError}>
+                  <p class="mb-2 rounded-md bg-emerald-500/10 px-3 py-2 text-[11px] text-emerald-600 dark:text-emerald-400">{stremio().lastMessage}</p>
+                </Show>
+
+                <Show
+                  when={isStremioConnected()}
+                  fallback={
+                    <div class="space-y-2">
+                      <div class="flex gap-1.5">
+                        <button
+                          class="chip text-[11px] font-semibold"
+                          classList={{
+                            'border-accent-500 bg-accent-500 text-white': stremioMode() === 'key',
+                            'border-sea-300 text-sea-600 dark:border-sea-600 dark:text-sea-300': stremioMode() !== 'key',
+                          }}
+                          onClick={() => (setStremioUiErr(null), setStremioMode('key'))}
+                        >
+                          Use authKey (recommended)
+                        </button>
+                        <button
+                          class="chip text-[11px] font-semibold"
+                          classList={{
+                            'border-accent-500 bg-accent-500 text-white': stremioMode() === 'login',
+                            'border-sea-300 text-sea-600 dark:border-sea-600 dark:text-sea-300': stremioMode() !== 'login',
+                          }}
+                          onClick={() => (setStremioUiErr(null), setStremioMode('login'))}
+                        >
+                          Email & password
+                        </button>
+                      </div>
+                      <Show when={stremioMode() === 'key'}>
+                        <p class="text-[11px] text-sea-500 dark:text-sea-400">
+                          In Stremio Web DevTools console, run{' '}
+                          <code class="rounded bg-sea-200 px-1 py-0.5 text-[10px] dark:bg-sea-800">JSON.parse(localStorage.getItem('profile')).auth.key</code>{' '}
+                          and paste it here. Stored only in this browser.
+                        </p>
+                        <div class="flex gap-2">
+                          <input
+                            type="password"
+                            placeholder="Stremio authKey"
+                            value={stremioKey()}
+                            onInput={(e) => setStremioKey(e.currentTarget.value)}
+                            class="min-w-0 flex-1 rounded-lg border border-sea-300 bg-white px-2.5 py-1.5 font-mono text-xs outline-none focus:border-accent-500 dark:border-sea-700 dark:bg-sea-950"
+                          />
+                          <button
+                            class="btn-watch shrink-0 px-3 py-1.5 text-xs disabled:opacity-50"
+                            disabled={stremio().syncing || !stremioKey().trim()}
+                            onClick={async () => {
+                              setStremioUiErr(null);
+                              try {
+                                await connectStremioKey(stremioKey());
+                                setStremioKey('');
+                              } catch (e) {
+                                setStremioUiErr((e as Error).message);
+                              }
+                            }}
+                          >
+                            {stremio().syncing ? 'Connecting…' : 'Connect'}
+                          </button>
+                        </div>
+                      </Show>
+                      <Show when={stremioMode() === 'login'}>
+                        <p class="text-[11px] text-sea-500 dark:text-sea-400">
+                          Sent directly to <code>api.strem.io/api/login</code>; only the returned <code>authKey</code> is saved in this browser (password is discarded).
+                        </p>
+                        <div class="flex flex-wrap gap-2">
+                          <input
+                            type="email"
+                            placeholder="Stremio email"
+                            value={stremioEmail()}
+                            onInput={(e) => setStremioEmail(e.currentTarget.value)}
+                            class="min-w-40 flex-1 rounded-lg border border-sea-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-accent-500 dark:border-sea-700 dark:bg-sea-950"
+                          />
+                          <input
+                            type="password"
+                            placeholder="Password"
+                            value={stremioPass()}
+                            onInput={(e) => setStremioPass(e.currentTarget.value)}
+                            class="min-w-40 flex-1 rounded-lg border border-sea-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-accent-500 dark:border-sea-700 dark:bg-sea-950"
+                          />
+                          <button
+                            class="btn-watch shrink-0 px-3 py-1.5 text-xs disabled:opacity-50"
+                            disabled={stremio().syncing || !stremioEmail().trim() || !stremioPass()}
+                            onClick={async () => {
+                              setStremioUiErr(null);
+                              try {
+                                await connectStremioLogin(stremioEmail(), stremioPass());
+                                setStremioPass('');
+                              } catch (e) {
+                                setStremioUiErr((e as Error).message);
+                              }
+                            }}
+                          >
+                            {stremio().syncing ? 'Connecting…' : 'Sign in'}
+                          </button>
+                        </div>
+                      </Show>
+                    </div>
+                  }
+                >
+                  <div class="space-y-2.5">
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-sea-600 dark:text-sea-300">
+                      <span class="font-semibold text-emerald-600 dark:text-emerald-400">
+                        ● Connected{stremio().email ? ` (${stremio().email})` : ''}
+                      </span>
+                      <Show when={stremio().lastSyncedAt}>
+                        <span class="text-[11px] text-sea-400">Last synced {fmtDateTime(stremio().lastSyncedAt!)}</span>
+                      </Show>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                      <label class="flex cursor-pointer items-center gap-1.5 text-xs text-sea-600 dark:text-sea-300">
+                        <input
+                          type="checkbox"
+                          class="h-4 w-4 accent-accent-500"
+                          checked={stremio().autoSync}
+                          onChange={(e) => setStremioAutoSync(e.currentTarget.checked)}
+                        />
+                        Auto-sync watched changes
+                      </label>
+                      <button
+                        class="chip ml-auto border-sea-300 px-2.5 py-1 text-[11px] font-semibold text-sea-700 hover:border-accent-400 hover:text-accent-500 disabled:opacity-50 dark:border-sea-600 dark:text-sea-200"
+                        disabled={stremio().syncing}
+                        onClick={() => void pushAllWatchedToStremio()}
+                      >
+                        {stremio().syncing ? 'Syncing…' : 'Push all watched'}
+                      </button>
+                      <button
+                        class="chip border-sea-300 px-2.5 py-1 text-[11px] font-semibold text-red-500 hover:border-red-400 dark:border-sea-600"
+                        onClick={() => {
+                          if (confirm('Disconnect Stremio sync on this browser? Your Stremio library will not be changed.')) disconnectStremio();
+                        }}
+                      >
+                        Disconnect
+                      </button>
+                    </div>
+                  </div>
+                </Show>
+              </div>
             </Show>
           </div>
         </div>

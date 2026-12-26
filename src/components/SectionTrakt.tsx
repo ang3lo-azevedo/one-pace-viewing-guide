@@ -52,7 +52,7 @@ export default function SectionTrakt(props: {
           Trakt {props.rating?.toFixed(1)}
         </a>
       </Show>
-      <Show when={(!rateable() || !mine()) && suggestion()}>
+      <Show when={(!props.entry || !mine()) && suggestion()}>
         {(sg) => (
           <span
             class="inline-flex shrink-0 items-center whitespace-nowrap rounded-md border border-[#ed1c24] bg-[#ed1c24]/15 px-1.5 py-[3px] text-[11px] font-semibold leading-none text-[#ed1c24] dark:text-[#ff5a5f]"

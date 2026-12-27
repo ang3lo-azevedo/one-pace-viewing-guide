@@ -5443,6 +5443,9 @@
                   },
                   "canon": true,
                   "id": "one-pace:arlong-park-10",
+                  "notes": [
+                    "This extended version restores scenes One Pace cuts from the regular release. Pick \"Extended\" on One Pace."
+                  ],
                   "released": "2026-02-16",
                   "stremioAddons": {
                     "e6ip": "pp_onepacee/AR_10"

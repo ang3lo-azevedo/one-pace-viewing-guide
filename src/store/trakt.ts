@@ -223,9 +223,10 @@ async function fetchUsername() {
 
 // ---- episode mapping ---------------------------------------------------------
 // The mapping is computed at build time (scripts/fetch_trakt_ratings.py) and stored on each
-// episode: One Pace releases point at the Trakt "one-pace" show and the Live Action at
-// "one-piece-2023" (`traktEpisode`), and
-// community cuts (Onigashima Paced, Kuma Cut / Shaved Egghead, One Piece Log) point at the
+// episode: One Pace releases point at the Trakt "one-pace" show, the Live Action at
+// "one-piece-2023" and the One Piece Log at "one-piece-log-fish-man-island-saga"
+// (`traktEpisode`, with `show` set when it is not the One Pace show), and
+// community cuts (Onigashima Paced, Kuma Cut / Shaved Egghead) point at the
 // original anime episodes they cover on the "one-piece" show (`traktAnime`).
 
 const ANIME_SHOW = 'one-piece';

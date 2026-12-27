@@ -160,7 +160,7 @@ def main():
                     for ep in se.get("episodes", []):
                         if ep.get("first_aired"):
                             by_id[ep["ids"]["trakt"]] = ep["first_aired"][:10]
-            # One Piece Log keeps traktAnime for sync, so match its episodes by "Log N".
+            # One Piece Log syncs to its own show, matched by Trakt episode id like the Live Action.
             log_aired = {}
             try:
                 for se in trakt(cid, "/shows/one-piece-log-fish-man-island-saga/seasons?extended=full,episodes"):

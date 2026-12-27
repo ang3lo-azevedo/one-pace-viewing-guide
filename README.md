@@ -72,7 +72,7 @@ browser. Configure it in `src/config.ts`:
 
 On the Trakt app, set the **Redirect URIs** to the site URL(s) and add them as **Allowed
 origins** too (for browser CORS). Episodes are mapped to Trakt at build time: 466 of 472 One Pace releases map to the
-Trakt One Pace show, and the Onigashima Paced, Kuma Cut / Shaved Egghead and One Piece Log
+Trakt One Pace show, the One Piece Log episodes map to the Trakt One Piece Log show, and the Onigashima Paced and Kuma Cut / Shaved Egghead
 episodes sync to the original anime episodes they cover on Trakt's One Piece show. The **Connect Trakt** button is in the header; once connected, checking or bulk-marking
 episodes syncs to Trakt, and watched episodes can be rated (1 to 10). Your watched
 history is pulled from Trakt when the page opens and when you return to the tab (at

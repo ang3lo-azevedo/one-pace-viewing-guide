@@ -10,9 +10,13 @@ Runs before every build (public API, Client ID only). Two Trakt shows are used:
   `traktEpisode` {season, number, trakt}, plus `traktRating`/`traktVotes` when the episode
   has votes.
 * "one-piece" - the original anime. Canon-route entries that are not One Pace releases
-  (Onigashima Paced, Kuma Cut / Shaved Egghead, One Piece Log) are mapped to the anime
-  episodes they cover by absolute episode number. Stored as `traktAnime` [[season, number,
-  trakt], ...] so syncing marks those anime episodes.
+  (Onigashima Paced, Kuma Cut / Shaved Egghead) are mapped to the anime episodes they cover
+  by absolute episode number. Stored as `traktAnime` [[season, number, trakt], ...] so
+  syncing marks those anime episodes.
+* "one-piece-log-fish-man-island-saga" - the One Piece Log remaster, mapped to its own
+  episodes by "Log N". Stored as `traktEpisode` with `show` set, plus its ratings. Trakt
+  also lists an older empty duplicate of this show (`...-2024`, id 289047); the guide uses
+  the main entry (id 328190) with the IMDb link and the votes.
 * "one-piece-2023" - the Netflix Live Action, matched by its SxEy number. Stored as
   `traktEpisode` with `show` set, plus its ratings.
 
@@ -293,7 +297,8 @@ def main():
     cuts = 0
     for e, g in entries:
         # A scene clipped from an episode does not mean the whole anime episode was watched.
-        if "traktEpisode" in e or g["kind"] in NO_ANIME_SYNC or e.get("clip"):
+        # The One Piece Log syncs to its own show further down instead.
+        if "traktEpisode" in e or g["kind"] in NO_ANIME_SYNC or g["kind"] == "log" or e.get("clip"):
             continue
         nums = anime_numbers(e.get("anime"))
         if nums and all(n in abs_index for n in nums):
@@ -325,17 +330,22 @@ def main():
             e["traktVotes"] = int(info["votes"])
         films += 1
 
-    # ---- ratings from One Piece Log -----------------------------------------
-    # One Piece Log keeps `traktAnime` for watched sync against the original anime, but its
-    # Trakt rating and link come from the One Piece Log show itself.
+    # ---- One Piece Log ---------------------------------------------------------
+    # The Log syncs to its own show on Trakt: watched marks and ratings go to its 21
+    # episodes, and its community rating and link come from there too.
     log_eps = {e["number"]: e for se in log_show if se["number"] == 1 for e in se.get("episodes", [])}
+    log_mapped = 0
     log_rated = 0
     for e, g in entries:
         if g["kind"] != "log":
             continue
         m = re.match(r"Log (\d+)", e.get("title") or "")
         te = log_eps.get(int(m.group(1))) if m else None
-        if te and te.get("rating") and te.get("votes"):
+        if not te:
+            continue
+        e["traktEpisode"] = {"season": 1, "number": te["number"], "trakt": te["ids"]["trakt"], "show": LOG_SHOW}
+        log_mapped += 1
+        if te.get("rating") and te.get("votes"):
             e["traktRating"] = round(float(te["rating"]), 1)
             e["traktVotes"] = int(te["votes"])
             e["traktRatingFrom"] = "log"
@@ -412,7 +422,8 @@ def main():
     missing = [e["title"] for e, _ in releases if e["id"] not in match]
     print(f"Trakt: {len(match)}/{len(releases)} One Pace releases mapped, {rated} with ratings, "
           f"{cuts} community cuts mapped to the original anime, {films} movies/specials, "
-          f"{live_mapped} Live Action and remake episodes, {log_rated} One Piece Log rated, "
+          f"{live_mapped} Live Action and remake episodes, {log_mapped} One Piece Log mapped "
+          f"({log_rated} rated), "
           f"{from_anime} rated from the anime episodes they cover, {arcs_rated} arcs")
     if missing:
         print("  unmapped:", "; ".join(t[:30] for t in missing))

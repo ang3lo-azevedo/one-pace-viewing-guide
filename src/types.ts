@@ -51,8 +51,7 @@ export interface Episode {
   imdbVotes?: number;
   /** "anime" when the Trakt rating is the vote-weighted rating of the anime episodes covered; "log" for One Piece Log. */
   traktRatingFrom?: 'anime' | 'log';
-  /** Where this episode lives on the Trakt One Pace show. */
-  /** Trakt episode; `show` is set when it is not the One Pace show (e.g. the Live Action). */
+  /** Trakt episode; `show` is set when it is not the One Pace show (e.g. the Live Action, One Piece Log). */
   traktEpisode?: { season: number; number: number; trakt: number; show?: string };
   /** Original anime episodes this community cut covers on Trakt: [season, number, trakt id]. */
   traktAnime?: [number, number, number][];

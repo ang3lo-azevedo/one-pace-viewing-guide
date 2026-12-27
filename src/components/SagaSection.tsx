@@ -2,7 +2,7 @@ import { For, Show, createSignal, createEffect } from 'solid-js';
 import InfoLine from './InfoLine';
 import { rangeInfo } from '../lib/format';
 import { timeVsAnime } from '../lib/rangeTime';
-import { flatEpisodes } from '../lib/guide';
+import { flatEpisodes, versionChoice } from '../lib/guide';
 import { hasActiveFilters, onlyIncluded, type FilteredSaga } from '../lib/filter';
 import { tierForRating } from '../lib/guide';
 import { idsOfSagaKey, sagaKeyOf } from '../lib/layout';
@@ -90,7 +90,7 @@ export default function SagaSection(props: { saga: FilteredSaga }) {
                 href={SERIESGRAPH_SHOW}
                 title={`IMDb rating ${props.saga.rating}: the average of this saga\'s episodes, by length. Open One Piece\'s rating graph on SeriesGraph`}
               />
-              <SectionTrakt rating={props.saga.traktRating} what="saga" episodeIds={sagaIds()} />
+              <SectionTrakt rating={props.saga.traktRating} what="saga" logSeason={props.saga.id === 'fish-man-island-saga' && versionChoice.fishman !== 'onepace'} episodeIds={sagaIds()} />
             </div>
             <InfoLine parts={info()} class="mt-0.5" />
           </div>

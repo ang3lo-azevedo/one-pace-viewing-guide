@@ -133,7 +133,7 @@ export default function ArcCard(props: { node: FilteredNode }) {
                 href={props.node.type === 'arc' ? SERIESGRAPH_SHOW : entryStar()?.href}
                 title={props.node.type === 'arc' ? `IMDb rating ${props.node.rating}: the average of this arc\'s episodes, by length. Open One Piece\'s rating graph on SeriesGraph` : entryStar()?.title}
               />
-              <SectionTrakt rating={props.node.traktRating} season={props.node.traktSeason} what={WHAT[props.node.type] ?? 'entry'} episodeIds={idsOfNodeKey(props.node.uid)} entry={props.node.type === 'arc' ? undefined : singleEntry()} />
+              <SectionTrakt rating={props.node.traktRating} season={props.node.traktSeason} nodeId={props.node.id} what={WHAT[props.node.type] ?? 'entry'} episodeIds={idsOfNodeKey(props.node.uid)} entry={props.node.type === 'arc' ? undefined : singleEntry()} />
               <Show when={props.node.isAlternative}>
                 <span class="chip border-sea-300 text-[10px] text-sea-500 dark:border-sea-600">Alternative</span>
               </Show>

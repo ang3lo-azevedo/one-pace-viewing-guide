@@ -1,6 +1,6 @@
 import { For, Show, createSignal } from 'solid-js';
 import { prefs } from '../store/prefs';
-import { isConnected, rateEpisode, rateSeason, trakt } from '../store/trakt';
+import { isConnected, isLogArc, LOG_ARC_KEYS, LOG_SEASON_TRAKT, logSeasonAvg, LOG_SHOW, rateEpisode, rateLogArc, rateSeason, trakt } from '../store/trakt';
 import { config } from '../config';
 import { RATING_WORDS } from './EpisodeRow';
 import { traktHref, traktTitle } from '../lib/ratingLinks';
@@ -16,6 +16,9 @@ import type { Episode } from '../types';
 export default function SectionTrakt(props: {
   rating?: number;
   season?: { number: number; trakt: number | null };
+  nodeId?: string;
+  /** When true, represents One Piece Log Season 1 (average of Return to Sabaody & Fish-Man Island). */
+  logSeason?: boolean;
   what: string;
   /** Episodes in this arc: your average rating of them is the suggested arc rating. */
   episodeIds?: string[];
@@ -23,14 +26,28 @@ export default function SectionTrakt(props: {
   entry?: Episode;
 }) {
   const [picking, setPicking] = createSignal(false);
-  const key = () => (props.season?.trakt ? `season:${props.season.trakt}` : null);
-  const rateable = () => isConnected() && (!!key() || (!!entryId() && !!trakt.mapped[entryId()!]));
+  const useLogArc = () => isLogArc(props.nodeId);
+  const key = () =>
+    useLogArc()
+      ? LOG_ARC_KEYS[props.nodeId!]
+      : props.logSeason
+        ? `season:${LOG_SEASON_TRAKT}`
+        : props.season?.trakt
+          ? `season:${props.season.trakt}`
+          : null;
+  const rateable = () => !props.logSeason && isConnected() && (useLogArc() || !!key() || (!!entryId() && !!trakt.mapped[entryId()!]));
   const mine = () => (key() ? trakt.myRatings[key()!] : entryId() ? trakt.myRatings[entryId()!] : undefined);
-  const rate = (n: number | null) => (key() ? rateSeason(props.season!.trakt!, n) : rateEpisode(entryId()!, n));
+  const logAgg = () => (props.logSeason ? logSeasonAvg() : null);
+  const rate = (n: number | null) =>
+    useLogArc() ? rateLogArc(props.nodeId!, n) : key() ? rateSeason(props.season!.trakt!, n) : rateEpisode(entryId()!, n);
   const entryId = () => props.entry?.id;
   const href = () =>
     (props.entry && traktHref(props.entry)) ||
-    (props.season ? `https://trakt.tv/shows/${config.traktShowSlug}/seasons/${props.season.number}` : `https://trakt.tv/shows/${config.traktShowSlug}`);
+    (useLogArc() || props.logSeason
+      ? `https://trakt.tv/shows/${LOG_SHOW}/seasons/1`
+      : props.season
+        ? `https://trakt.tv/shows/${config.traktShowSlug}/seasons/${props.season.number}`
+        : `https://trakt.tv/shows/${config.traktShowSlug}`);
   const stop = (e: MouseEvent) => e.stopPropagation();
   // Your own ratings of the arc's episodes (runtime-weighted, matching the tier list): the default when you rate the arc.
   const suggestion = () => {
@@ -63,6 +80,23 @@ export default function SectionTrakt(props: {
             <span class="ml-1 font-normal opacity-80">your avg</span>
           </span>
         )}
+      </Show>
+      <Show when={props.logSeason && (logAgg() || mine())}>
+        <span
+          class="inline-flex shrink-0 items-center whitespace-nowrap rounded-md border border-[#ed1c24] bg-[#ed1c24] px-1.5 py-[3px] text-[11px] font-semibold leading-none text-white"
+          title={
+            logAgg()
+              ? `One Piece Log Season 1 on Trakt: ${logAgg()!.rounded} (avg ${logAgg()!.avg.toFixed(1)} from ${logAgg()!.parts.join(' and ')})`
+              : `Your Trakt rating of One Piece Log Season 1: ${mine()} (${RATING_WORDS[Math.round(mine()!)]})`
+          }
+          onClick={stop}
+        >
+          ♥ {logAgg() ? logAgg()!.rounded : mine()}
+          <Show when={logAgg() && logAgg()!.count === 2 && logAgg()!.avg % 1 !== 0}>
+            <span class="ml-1 font-normal opacity-85">({logAgg()!.avg.toFixed(1)})</span>
+          </Show>
+          <span class="ml-1 font-normal opacity-85">Log S1</span>
+        </span>
       </Show>
       <Show when={rateable()}>
         <span class="inline-flex flex-wrap items-center gap-1" onClick={stop}>

@@ -2,7 +2,7 @@ import { extraCategory, flatEpisodes, guide, splitTitle, type FlatEpisode } from
 import { animeMinutes, fmtDate, fmtDateRange, fmtHours, fmtSpan, minutesOf, stats } from './stats';
 import { myRatings } from './myRatings';
 import { isWatched, progress } from '../store/progress';
-import { trakt } from '../store/trakt';
+import { LOG_ARC_KEYS, trakt } from '../store/trakt';
 import { prefs } from '../store/prefs';
 import type { GuideNode } from '../types';
 
@@ -344,9 +344,18 @@ export function computeSnapshotStats(snap: SharedSnapshot) {
     if (extraCategory(f.group, f.node) == null) a.main.push(f);
     byArc.set(f.node.uid, a);
   }
+  const arcKey = (n: GuideNode) => {
+    const logMode = snap.p?.versions?.fishman ? snap.p.versions.fishman !== 'onepace' : false;
+    return logMode && n.id in LOG_ARC_KEYS
+      ? LOG_ARC_KEYS[n.id]
+      : n.traktSeason?.trakt
+        ? `season:${n.traktSeason.trakt}`
+        : null;
+  };
   const arcs: { node: GuideNode; rating: number; count: number; avg: number | null }[] = [];
   for (const { node, main, all } of byArc.values()) {
-    const season = node.traktSeason?.trakt ? ratings[`season:${node.traktSeason.trakt}`] : undefined;
+    const k = arcKey(node);
+    const season = k ? ratings[k] : undefined;
     if (!season) continue;
     const fromEps = weighted(main, own) ?? weighted(all, own);
     arcs.push({ node, rating: season, count: fromEps?.count ?? 0, avg: fromEps?.avg ?? null });
@@ -390,7 +399,8 @@ export function computeSnapshotStats(snap: SharedSnapshot) {
       const minArcTotal = nonAlt.reduce((m, e) => m + e.runtime, 0);
       const timed = eps.map((e) => e.watchedAt).filter((t): t is number => t != null);
       const span = timed.length ? fmtDateRange(Math.min(...timed), Math.max(...timed)) : null;
-      const seasonRating = n.traktSeason?.trakt ? (ratings[`season:${n.traktSeason.trakt}`] ?? null) : null;
+      const sk = arcKey(n);
+      const seasonRating = sk ? (ratings[sk] ?? null) : null;
       const nodeFlat = byArc.get(n.uid);
       const fromEps = nodeFlat ? (weighted(nodeFlat.main, own) ?? weighted(nodeFlat.all, own)) : null;
       return {

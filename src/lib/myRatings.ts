@@ -1,7 +1,7 @@
 import { createMemo } from 'solid-js';
 import { extraCategory, flatById, flatEpisodes, type FlatEpisode } from './guide';
 import { minutesOf } from './stats';
-import { trakt } from '../store/trakt';
+import { trakt, LOG_ARC_KEYS, isLogArc } from '../store/trakt';
 import type { GuideNode } from '../types';
 
 export interface ArcScore {
@@ -90,7 +90,12 @@ export const myRatings = createMemo(() => {
   }
   const arcs: ArcScore[] = [];
   for (const { node, main, all } of byArc.values()) {
-    const season = node.traktSeason?.trakt ? mine[`season:${node.traktSeason.trakt}`] : undefined;
+    const key = isLogArc(node.id)
+      ? LOG_ARC_KEYS[node.id]
+      : node.traktSeason?.trakt
+        ? `season:${node.traktSeason.trakt}`
+        : null;
+    const season = key ? mine[key] : undefined;
     if (!season) continue;
     const fromEps = weighted(main, own) ?? weighted(all, own);
     arcs.push({ node, rating: season, direct: true, count: fromEps?.count ?? 0, avg: fromEps?.avg ?? null });

@@ -1,7 +1,7 @@
 import { focusAfterSync } from '../lib/focus';
 import { createStore } from 'solid-js/store';
 import { config, traktConfigured } from '../config';
-import { flatById, guide } from '../lib/guide';
+import { flatById, guide, versionChoice } from '../lib/guide';
 import { PACE_WINDOW_DAYS, type Play } from '../lib/pace';
 import type { Episode } from '../types';
 import { applyWatchTimes, onWatchedChange, progress } from './progress';
@@ -546,6 +546,51 @@ export function importRatings(raw: unknown, merge = false): number {
   setTrakt('myRatings', merge ? { ...trakt.myRatings, ...clean } : clean);
   persist();
   return Object.keys(clean).length;
+}
+
+/** One Piece Log: both arcs share one Trakt season (Season 1), rated as their average. */
+export const LOG_SHOW = 'one-piece-log-fish-man-island-saga';
+export const LOG_SEASON_TRAKT = 533862;
+export const LOG_ARC_KEYS: Record<string, string> = {
+  'return-to-sabaody-arc': 'log-arc:return-to-sabaody-arc',
+  'fish-man-island-arc': 'log-arc:fish-man-island-arc',
+};
+export const isLogArc = (nodeId?: string) => !!nodeId && nodeId in LOG_ARC_KEYS && versionChoice.fishman !== 'onepace';
+
+/** Exact average (and count) of the rated One Piece Log arcs (Return to Sabaody & Fish-Man Island). */
+export function logSeasonAvg(): { avg: number; rounded: number; count: number; parts: string[] } | null {
+  const labels: Record<string, string> = {
+    'return-to-sabaody-arc': 'Return to Sabaody',
+    'fish-man-island-arc': 'Fish-Man Island',
+  };
+  let sum = 0;
+  let count = 0;
+  const parts: string[] = [];
+  for (const [nodeId, key] of Object.entries(LOG_ARC_KEYS)) {
+    const v = trakt.myRatings[key];
+    if (typeof v === 'number' && v > 0) {
+      sum += v;
+      count++;
+      parts.push(`${labels[nodeId]} (${v})`);
+    }
+  }
+  if (!count) return null;
+  const avg = sum / count;
+  return { avg, rounded: Math.min(10, Math.max(1, Math.round(avg))), count, parts };
+}
+
+/**
+ * Rate one of the One Piece Log arcs (stored locally without touching One Pace's Trakt seasons),
+ * and sync the average of the rated Log arcs to One Piece Log Season 1 on Trakt.
+ */
+export async function rateLogArc(nodeId: string, rating: number | null): Promise<void> {
+  const key = LOG_ARC_KEYS[nodeId];
+  if (!key) return;
+  setTrakt('myRatings', key, rating ?? undefined!);
+  persist();
+  if (!isConnected()) return;
+  const agg = logSeasonAvg();
+  await rateSeason(LOG_SEASON_TRAKT, agg ? agg.rounded : null);
 }
 
 /** Rate an arc (its season of the One Pace show on Trakt) 1-10, or remove your rating with null. */

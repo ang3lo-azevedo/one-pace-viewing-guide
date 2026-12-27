@@ -339,10 +339,12 @@ export async function pullFromTrakt(): Promise<void> {
     // Silent: these came from Trakt, so they must not be pushed back.
     applyWatchTimes(times);
     focusAfterSync();
+    const ratingsPulled = await loadMyRatings();
     lastPullAt = Date.now();
     setTrakt('lastSyncedAt', lastPullAt);
     persist();
-    setTrakt({ status: 'idle', lastMessage: `Pulled ${Object.keys(times).length} watched from Trakt (${map.matched}/${map.total} episodes mapped).` });
+    const rText = ratingsPulled != null ? ` and ${ratingsPulled} ratings` : ' (ratings failed to load)';
+    setTrakt({ status: 'idle', lastMessage: `Pulled ${Object.keys(times).length} watched${rText} from Trakt (${map.matched}/${map.total} episodes mapped).` });
     void loadTraktPace();
   } catch (e) {
     setTrakt({ status: 'idle', lastMessage: 'Pull failed: ' + (e as Error).message });
@@ -484,36 +486,48 @@ function animeAverages(map: MapResult, ids: Iterable<string>): Record<string, nu
   return out;
 }
 
-/** Load your own episode ratings from Trakt. */
-export async function loadMyRatings(): Promise<void> {
-  if (!isConnected()) return;
+/** Load your own episode, movie and season ratings from Trakt. */
+export async function loadMyRatings(): Promise<number | null> {
+  if (!isConnected()) return null;
   try {
     const map = await getMap();
     const mine: Record<string, number> = {};
     animeMine.clear();
     const r = await traktFetch('/sync/ratings/episodes');
-    if (r.ok)
-      for (const it of await r.json()) {
-        const ours = map.fromTrakt.get(it.episode?.ids?.trakt);
-        if (ours && it.rating) mine[ours] = it.rating;
-        if (it.rating && map.fromAnimeEp.has(it.episode?.ids?.trakt)) animeMine.set(it.episode.ids.trakt, it.rating);
-      }
+    if (!r.ok) throw new Error(`ratings ${r.status}`);
+    for (const it of await r.json()) {
+      const ours = map.fromTrakt.get(it.episode?.ids?.trakt);
+      if (ours && it.rating) mine[ours] = it.rating;
+      if (it.rating && map.fromAnimeEp.has(it.episode?.ids?.trakt)) animeMine.set(it.episode.ids.trakt, it.rating);
+    }
     Object.assign(mine, animeAverages(map, map.toAnimeEps.keys()));
     if (map.toMovie.size) {
       const rm = await traktFetch('/sync/ratings/movies');
-      if (rm.ok)
-        for (const it of await rm.json())
-          for (const ours of map.fromMovie.get(it.movie?.ids?.trakt) ?? []) if (it.rating) mine[ours] = it.rating;
+      if (!rm.ok) throw new Error(`movie ratings ${rm.status}`);
+      for (const it of await rm.json())
+        for (const ours of map.fromMovie.get(it.movie?.ids?.trakt) ?? []) if (it.rating) mine[ours] = it.rating;
     }
     // Arcs: your season ratings on the One Pace show, keyed "season:<trakt id>".
     const rs = await traktFetch('/sync/ratings/seasons');
-    if (rs.ok)
-      for (const it of await rs.json()) if (it.season?.ids?.trakt && it.rating) mine[`season:${it.season.ids.trakt}`] = it.rating;
+    if (!rs.ok) throw new Error(`season ratings ${rs.status}`);
+    for (const it of await rs.json()) if (it.season?.ids?.trakt && it.rating) mine[`season:${it.season.ids.trakt}`] = it.rating;
     // Merge with locally saved ratings so ratings for entries removed from Trakt (like One Pace) are never wiped.
     setTrakt('myRatings', { ...trakt.myRatings, ...mine });
     persist();
-  } catch {
-    /* ignore */
+    return Object.keys(mine).length;
+  } catch (e) {
+    setTrakt('lastMessage', 'Loading ratings failed: ' + (e as Error).message);
+    return null;
+  }
+}
+
+async function checkRatingsResponse(r: Response, kind: 'episodes' | 'movies' | 'seasons', isRemove: boolean): Promise<void> {
+  if (!r.ok) throw new Error(`ratings ${r.status}`);
+  if (isRemove) return;
+  const data = await r.json().catch(() => null);
+  const notFound = data?.not_found?.[kind];
+  if (Array.isArray(notFound) && notFound.length) {
+    throw new Error(`${notFound.length} item${notFound.length === 1 ? '' : 's'} not found on Trakt`);
   }
 }
 
@@ -547,7 +561,7 @@ export async function rateSeason(seasonTraktId: number, rating: number | null): 
       method: 'POST',
       body: JSON.stringify({ seasons: [item] }),
     });
-    if (!r.ok) throw new Error(`ratings ${r.status}`);
+    await checkRatingsResponse(r, 'seasons', rating == null);
   } catch (e) {
     setTrakt('myRatings', key, prev ?? undefined!);
     persist();
@@ -575,7 +589,7 @@ export async function rateEpisode(ourId: string, rating: number | null): Promise
       method: 'POST',
       body: JSON.stringify(episode != null ? { episodes: [item] } : { movies: [item] }),
     });
-    if (!r.ok) throw new Error(`ratings ${r.status}`);
+    await checkRatingsResponse(r, episode != null ? 'episodes' : 'movies', rating == null);
   } catch (e) {
     for (const id of same) setTrakt('myRatings', id, prev ?? undefined!);
     persist();
@@ -602,7 +616,7 @@ async function rateAnime(map: MapResult, eps: number[], rating: number | null): 
       method: 'POST',
       body: JSON.stringify({ episodes: items }),
     });
-    if (!r.ok) throw new Error(`ratings ${r.status}`);
+    await checkRatingsResponse(r, 'episodes', rating == null);
   } catch (e) {
     for (const [t, v] of before) v == null ? animeMine.delete(t) : animeMine.set(t, v);
     apply();
@@ -643,8 +657,9 @@ export async function initTrakt(): Promise<void> {
     await fetchUsername();
     await syncPrefs();
     await getMap();
+    const prevPull = lastPullAt;
     await autoPull();
-    await loadMyRatings();
+    if (lastPullAt === prevPull) await loadMyRatings();
     await loadTraktPace();
   } catch {
     /* ignore; the menu shows errors on manual actions */

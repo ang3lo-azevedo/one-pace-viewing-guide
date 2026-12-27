@@ -13,7 +13,7 @@ function ago(t: number): string {
 }
 import { traktConfigured } from '../config';
 import { progress } from '../store/progress';
-import { connect, disconnect, isConnected, pullFromTrakt, pushToTrakt, trakt } from '../store/trakt';
+import { connect, disconnect, isConnected, pullFromTrakt, pushRatingsToTrakt, pushToTrakt, trakt } from '../store/trakt';
 
 function Avatar(props: { size: string }) {
   return (
@@ -120,6 +120,13 @@ export default function TraktMenu() {
               disabled={busy()}
             >
               ⭱ Push my progress to Trakt
+            </button>
+            <button
+              class="block w-full rounded-lg px-2 py-1.5 text-left hover:bg-sea-800 disabled:opacity-50"
+              onClick={() => void pushRatingsToTrakt()}
+              disabled={busy()}
+            >
+              ⭱ Push my ratings to Trakt
             </button>
             <button
               class="block w-full rounded-lg px-2 py-1.5 text-left text-sea-400 hover:bg-sea-800"

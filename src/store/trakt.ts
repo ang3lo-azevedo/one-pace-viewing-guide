@@ -394,6 +394,82 @@ export async function pushToTrakt(watchedLocalIds: string[]): Promise<void> {
   }
 }
 
+/**
+ * Push locally saved ratings (episodes, movies, seasons, and One Piece Log Season 1 average)
+ * to Trakt when they are missing or different on Trakt. Useful after re-mapping entries like
+ * One Piece Log or restoring a local backup.
+ */
+export async function pushRatingsToTrakt(): Promise<void> {
+  if (!isConnected()) return;
+  setTrakt('status', 'syncing');
+  try {
+    const map = await getMap();
+    const [re, rm, rs] = await Promise.all([
+      traktFetch('/sync/ratings/episodes'),
+      traktFetch('/sync/ratings/movies'),
+      traktFetch('/sync/ratings/seasons'),
+    ]);
+    if (!re.ok) throw new Error(`ratings ${re.status}`);
+    if (!rm.ok) throw new Error(`movie ratings ${rm.status}`);
+    if (!rs.ok) throw new Error(`season ratings ${rs.status}`);
+
+    const remoteEp = new Map<number, number>();
+    for (const it of await re.json()) if (it.episode?.ids?.trakt && it.rating) remoteEp.set(it.episode.ids.trakt, it.rating);
+    const remoteMovie = new Map<number, number>();
+    for (const it of await rm.json()) if (it.movie?.ids?.trakt && it.rating) remoteMovie.set(it.movie.ids.trakt, it.rating);
+    const remoteSeason = new Map<number, number>();
+    for (const it of await rs.json()) if (it.season?.ids?.trakt && it.rating) remoteSeason.set(it.season.ids.trakt, it.rating);
+
+    const episodes = new Map<number, number>();
+    for (const [ourId, tid] of map.toTrakt) {
+      const v = trakt.myRatings[ourId];
+      if (typeof v === 'number' && v >= 1 && v <= 10 && remoteEp.get(tid) !== Math.round(v)) episodes.set(tid, Math.round(v));
+    }
+    const movies = new Map<number, number>();
+    for (const [ourId, mid] of map.toMovie) {
+      const v = trakt.myRatings[ourId];
+      if (typeof v === 'number' && v >= 1 && v <= 10 && remoteMovie.get(mid) !== Math.round(v)) movies.set(mid, Math.round(v));
+    }
+    const seasons = new Map<number, number>();
+    for (const [k, v] of Object.entries(trakt.myRatings)) {
+      if (!k.startsWith('season:') || typeof v !== 'number' || v < 1 || v > 10) continue;
+      const sid = Number(k.slice(7));
+      if (Number.isFinite(sid) && sid > 0 && remoteSeason.get(sid) !== Math.round(v)) seasons.set(sid, Math.round(v));
+    }
+    const logAgg = logSeasonAvg();
+    if (logAgg && remoteSeason.get(LOG_SEASON_TRAKT) !== logAgg.rounded) seasons.set(LOG_SEASON_TRAKT, logAgg.rounded);
+
+    const total = episodes.size + movies.size + seasons.size;
+    if (!total) {
+      setTrakt({ status: 'idle', lastMessage: 'All mapped local ratings are already synced to Trakt.' });
+      return;
+    }
+
+    const r = await traktFetch('/sync/ratings', {
+      method: 'POST',
+      body: JSON.stringify({
+        episodes: [...episodes].map(([trakt, rating]) => ({ rating, ids: { trakt } })),
+        movies: [...movies].map(([trakt, rating]) => ({ rating, ids: { trakt } })),
+        seasons: [...seasons].map(([trakt, rating]) => ({ rating, ids: { trakt } })),
+      }),
+    });
+    if (!r.ok) throw new Error(`ratings ${r.status}`);
+    const data = await r.json().catch(() => ({}));
+    const added = (data?.added?.episodes ?? 0) + (data?.added?.movies ?? 0) + (data?.added?.seasons ?? 0);
+    const missing = (data?.not_found?.episodes?.length ?? 0) + (data?.not_found?.movies?.length ?? 0) + (data?.not_found?.seasons?.length ?? 0);
+    setTrakt('lastSyncedAt', Date.now());
+    persist();
+    setTrakt({
+      status: 'idle',
+      lastMessage: missing
+        ? `Pushed ${added || total - missing} ratings to Trakt (${missing} not found on Trakt).`
+        : `Pushed ${added || total} ratings to Trakt.`,
+    });
+  } catch (e) {
+    setTrakt({ status: 'idle', lastMessage: 'Push ratings failed: ' + (e as Error).message });
+  }
+}
+
 // Every local change (single checkbox, Mark arc/saga, Catch up, Mark all) is queued and sent
 // to Trakt in one batch shortly after, so bulk actions sync too without flooding the API.
 const pending = new Map<string, boolean>();

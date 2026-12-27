@@ -5,15 +5,18 @@ import {
   buildTextSummary,
   clearShareHash,
   computeSnapshotStats,
+  DEFAULT_SHARE_OPTIONS,
   localShareCounts,
   readShareFromHash,
   snapshotToExportJSON,
   type SharedSnapshot,
+  type ShareOptions,
 } from '../lib/share';
 import {
   connectGist,
   disconnectGist,
   fetchGistSnapshot,
+  gistPageUrl,
   gistShareUrl,
   gistState,
   readGistIdFromHash,
@@ -47,16 +50,30 @@ export function ShareButton() {
   const [error, setError] = createSignal<string | null>(null);
   const [copied, setCopied] = createSignal<'link' | 'text' | null>(null);
   const [showText, setShowText] = createSignal(false);
+  const [showJson, setShowJson] = createSignal(false);
+  const [shareOpts, setShareOpts] = createSignal<ShareOptions>({ ...gistState().shareOptions });
 
   const counts = () => localShareCounts();
   const isLive = () => !!gistState().token && !!gistState().gistId;
   const activeUrl = () => (tab() === 'live' && isLive() ? gistShareUrl() : snapUrl());
-  const summary = () => buildTextSummary(name(), activeUrl() || undefined);
+  const summary = () => buildTextSummary(name(), activeUrl() || undefined, shareOpts());
+  const nothingSelected = () => !shareOpts().progress && !shareOpts().ratings && !shareOpts().prefs;
+  const payloadJson = createMemo(() => (showJson() ? JSON.stringify(buildSnapshot(name(), shareOpts()), null, 2) : ''));
+
+  const setOpt = (key: keyof ShareOptions, value: boolean) => {
+    const next: ShareOptions = { ...shareOpts(), [key]: value };
+    setShareOpts(next);
+    updateGistPrefs({ shareOptions: next });
+  };
 
   const refreshSnapUrl = async () => {
+    if (nothingSelected()) {
+      setSnapUrl('');
+      return;
+    }
     setError(null);
     try {
-      setSnapUrl(await buildShareUrl(name()));
+      setSnapUrl(await buildShareUrl(name(), shareOpts()));
     } catch (e) {
       setError((e as Error).message);
     }
@@ -65,6 +82,7 @@ export function ShareButton() {
   createEffect(() => {
     if (!open() || tab() !== 'snapshot') return;
     name();
+    shareOpts();
     void refreshSnapUrl();
   });
 
@@ -81,7 +99,7 @@ export function ShareButton() {
   const handleConnect = async () => {
     setError(null);
     try {
-      await connectGist(token(), name(), existingId());
+      await connectGist(token(), name(), existingId(), shareOpts());
       setToken('');
       setExistingId('');
     } catch (e) {
@@ -182,6 +200,69 @@ export function ShareButton() {
               />
             </label>
 
+            <div class="mb-3 rounded-lg border border-sea-200 bg-sea-100/70 p-2.5 dark:border-sea-800 dark:bg-sea-950/40">
+              <div class="mb-1.5 flex items-center justify-between gap-2">
+                <span class="text-[11px] font-bold uppercase tracking-widest text-sea-500 dark:text-sea-400">
+                  What to share
+                </span>
+                <Show when={isLive()}>
+                  <span class="text-[10px] text-sea-400">Applies to live Gist &amp; snapshot</span>
+                </Show>
+              </div>
+              <div class="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs text-sea-700 dark:text-sea-200">
+                <label class="flex cursor-pointer items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    class="h-4 w-4 accent-accent-500"
+                    checked={shareOpts().progress}
+                    onChange={(e) => setOpt('progress', e.currentTarget.checked)}
+                  />
+                  <span>
+                    Progress <span class="text-[10px] text-sea-400">({counts().watched})</span>
+                  </span>
+                </label>
+                <label
+                  class="flex items-center gap-1.5"
+                  classList={{
+                    'cursor-pointer': shareOpts().progress,
+                    'cursor-not-allowed opacity-50': !shareOpts().progress,
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    class="h-4 w-4 accent-accent-500"
+                    checked={shareOpts().progress && shareOpts().dates}
+                    disabled={!shareOpts().progress}
+                    onChange={(e) => setOpt('dates', e.currentTarget.checked)}
+                  />
+                  <span>Watch dates</span>
+                </label>
+                <label class="flex cursor-pointer items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    class="h-4 w-4 accent-accent-500"
+                    checked={shareOpts().ratings}
+                    onChange={(e) => setOpt('ratings', e.currentTarget.checked)}
+                  />
+                  <span>
+                    Ratings <span class="text-[10px] text-sea-400">({counts().ratings})</span>
+                  </span>
+                </label>
+                <label class="flex cursor-pointer items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    class="h-4 w-4 accent-accent-500"
+                    checked={shareOpts().prefs}
+                    onChange={(e) => setOpt('prefs', e.currentTarget.checked)}
+                  />
+                  <span>Preferences</span>
+                </label>
+              </div>
+              <Show when={nothingSelected()}>
+                <p class="mt-1.5 text-[11px] text-amber-600 dark:text-amber-400">Select at least one thing to share.</p>
+              </Show>
+            </div>
+
             <Show when={error() || gistState().lastError}>
               <p class="mb-3 rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-500">{error() || gistState().lastError}</p>
             </Show>
@@ -226,7 +307,7 @@ export function ShareButton() {
                     />
                     <button
                       class="btn-watch w-full justify-center py-2 text-xs disabled:opacity-50"
-                      disabled={gistState().syncing || !token().trim()}
+                      disabled={gistState().syncing || !token().trim() || nothingSelected()}
                       onClick={() => void handleConnect()}
                     >
                       {gistState().syncing ? 'Connecting…' : existingId().trim() ? 'Connect Gist & sync now' : 'Create live link'}
@@ -259,13 +340,16 @@ export function ShareButton() {
                       <span>Last synced {fmtDateTime(gistState().lastSyncedAt!)}</span>
                     </Show>
                     <a
-                      href={`https://gist.github.com/${gistState().gistId}`}
+                      href={gistPageUrl()}
                       target="_blank"
                       rel="noopener noreferrer"
-                      class="text-accent-500 hover:underline dark:text-accent-300"
+                      class="font-semibold text-accent-500 hover:underline dark:text-accent-300"
                     >
-                      View Gist
+                      ↗ View Gist on GitHub
                     </a>
+                  </div>
+                  <div class="rounded-lg border border-sea-200 bg-sea-100/60 px-2.5 py-1.5 font-mono text-[10px] text-sea-500 dark:border-sea-800 dark:bg-sea-950/40 dark:text-sea-400">
+                    {gistPageUrl()} · one-pace-progress.json
                   </div>
                   <div class="flex flex-wrap items-center gap-2">
                     <label class="flex cursor-pointer items-center gap-1.5 text-xs text-sea-600 dark:text-sea-300">
@@ -279,7 +363,7 @@ export function ShareButton() {
                     </label>
                     <button
                       class="chip ml-auto border-sea-300 px-2.5 py-1 text-[11px] font-semibold text-sea-600 hover:border-accent-400 hover:text-accent-500 disabled:opacity-50 dark:border-sea-600 dark:text-sea-300"
-                      disabled={gistState().syncing}
+                      disabled={gistState().syncing || nothingSelected()}
                       onClick={() => void syncGistNow(true)}
                     >
                       ↻ Sync now
@@ -299,22 +383,22 @@ export function ShareButton() {
 
             <Show when={tab() === 'snapshot'}>
               <p class="mb-3 text-xs leading-relaxed text-sea-500 dark:text-sea-400">
-                A static snapshot of your <b>{counts().watched}</b> watched entries, <b>{counts().ratings}</b> ratings,
-                and preferences compressed right into the URL (no setup needed; does not auto-update).
+                A static snapshot compressed right into the URL using the options selected above (no setup needed; does not auto-update).
               </p>
               <div class="mb-3 space-y-2">
                 <div class="flex gap-2">
                   <input
                     type="text"
                     readonly
-                    value={snapUrl() || 'Generating link…'}
+                    value={nothingSelected() ? '' : snapUrl() || 'Generating link…'}
+                    placeholder="Select at least one item above"
                     onClick={(e) => e.currentTarget.select()}
                     class="min-w-0 flex-1 rounded-lg border border-sea-300 bg-sea-100 px-2.5 py-1.5 font-mono text-[11px] text-sea-700 outline-none dark:border-sea-700 dark:bg-sea-950 dark:text-sea-200"
                     aria-label="Snapshot link"
                   />
                   <button
-                    class="btn-watch shrink-0 px-3 py-1.5 text-xs"
-                    disabled={!snapUrl()}
+                    class="btn-watch shrink-0 px-3 py-1.5 text-xs disabled:opacity-50"
+                    disabled={!snapUrl() || nothingSelected()}
                     onClick={() => copy('link', snapUrl())}
                   >
                     {copied() === 'link' ? '✓ Copied' : 'Copy link'}
@@ -328,7 +412,8 @@ export function ShareButton() {
 
             <div class="flex flex-wrap gap-2 border-t border-sea-200 pt-3 dark:border-sea-800">
               <button
-                class="chip border-sea-300 px-3 py-1.5 text-xs font-semibold text-sea-700 hover:border-accent-400 hover:text-accent-500 dark:border-sea-600 dark:text-sea-200"
+                class="chip border-sea-300 px-3 py-1.5 text-xs font-semibold text-sea-700 hover:border-accent-400 hover:text-accent-500 disabled:opacity-50 dark:border-sea-600 dark:text-sea-200"
+                disabled={nothingSelected()}
                 onClick={() => copy('text', summary())}
               >
                 {copied() === 'text' ? '✓ Summary copied' : 'Copy text summary'}
@@ -337,14 +422,20 @@ export function ShareButton() {
                 class="chip border-sea-300 px-3 py-1.5 text-xs font-semibold text-sea-700 hover:border-accent-400 hover:text-accent-500 dark:border-sea-600 dark:text-sea-200"
                 onClick={() => setShowText(!showText())}
               >
-                {showText() ? 'Hide preview' : 'Preview summary'}
+                {showText() ? 'Hide summary' : 'Preview summary'}
+              </button>
+              <button
+                class="chip border-sea-300 px-3 py-1.5 text-xs font-semibold text-sea-700 hover:border-accent-400 hover:text-accent-500 dark:border-sea-600 dark:text-sea-200"
+                onClick={() => setShowJson(!showJson())}
+              >
+                {showJson() ? 'Hide JSON' : tab() === 'live' ? 'Preview Gist JSON' : 'Preview JSON'}
               </button>
               <button
                 class="chip ml-auto border-sea-300 px-3 py-1.5 text-xs font-semibold text-sea-700 hover:border-accent-400 hover:text-accent-500 dark:border-sea-600 dark:text-sea-200"
                 onClick={() =>
                   downloadJSON(
                     `one-pace-full-backup-${new Date().toISOString().slice(0, 10)}.json`,
-                    snapshotToExportJSON(buildSnapshot(name())),
+                    snapshotToExportJSON(buildSnapshot(name(), DEFAULT_SHARE_OPTIONS)),
                   )
                 }
               >
@@ -355,6 +446,12 @@ export function ShareButton() {
             <Show when={showText()}>
               <pre class="mt-3 max-h-48 overflow-auto whitespace-pre-wrap rounded-lg border border-sea-200 bg-sea-100 p-2.5 text-[11px] leading-relaxed text-sea-700 dark:border-sea-800 dark:bg-sea-950 dark:text-sea-200">
                 {summary()}
+              </pre>
+            </Show>
+
+            <Show when={showJson()}>
+              <pre class="mt-3 max-h-56 overflow-auto whitespace-pre rounded-lg border border-sea-200 bg-sea-100 p-2.5 font-mono text-[10px] leading-relaxed text-sea-700 dark:border-sea-800 dark:bg-sea-950 dark:text-sea-200">
+                {payloadJson()}
               </pre>
             </Show>
           </div>
@@ -390,11 +487,18 @@ export function SharedSnapshotView() {
     requestAnimationFrame(() => document.getElementById(`shared-arc-${uid}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   };
 
+  const hasProgress = createMemo(() => {
+    const s = snap();
+    return !!s && (Object.keys(s.w).length > 0 || Object.keys(s.h ?? {}).length > 0);
+  });
   const loadGist = async (id: string) => {
     setLoading(true);
     setLoadError(null);
     try {
-      setSnap(await fetchGistSnapshot(id));
+      const s = await fetchGistSnapshot(id);
+      setSnap(s);
+      if (Object.keys(s.w).length === 0 && Object.keys(s.h ?? {}).length === 0 && Object.keys(s.r ?? {}).length > 0)
+        setFilter('rated');
     } catch (e) {
       setSnap(null);
       setLoadError((e as Error).message);
@@ -412,7 +516,11 @@ export function SharedSnapshotView() {
     }
     setGistId(null);
     setLoadError(null);
-    void readShareFromHash().then((s) => setSnap(s));
+    void readShareFromHash().then((s) => {
+      setSnap(s);
+      if (s && Object.keys(s.w).length === 0 && Object.keys(s.h ?? {}).length === 0 && Object.keys(s.r ?? {}).length > 0)
+        setFilter('rated');
+    });
   };
 
   onMount(() => {
@@ -491,6 +599,14 @@ export function SharedSnapshotView() {
               </div>
               <div class="flex flex-wrap gap-1.5">
                 <Show when={gistId()}>
+                  <a
+                    href={gistPageUrl(gistId()!)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="chip border-sea-300 text-xs font-semibold text-accent-500 hover:border-accent-400 dark:border-sea-600 dark:text-accent-300"
+                  >
+                    ↗ View Gist
+                  </a>
                   <button
                     class="chip border-sea-300 text-xs font-semibold text-sea-700 hover:border-accent-400 hover:text-accent-500 disabled:opacity-50 dark:border-sea-600 dark:text-sea-200"
                     disabled={loading()}
@@ -519,67 +635,69 @@ export function SharedSnapshotView() {
               </div>
             </div>
 
-            <div>
-              <div class="mb-1 flex items-end justify-between gap-3">
-                <div>
-                  <div class="text-xs font-bold uppercase tracking-widest text-accent-600 dark:text-accent-400">Canon route</div>
-                  <div class="text-sm text-sea-500 dark:text-sea-400">
-                    {d().canonWatched} of {d().canonTotal} episodes watched · % by watch time
+            <Show when={hasProgress()}>
+              <div>
+                <div class="mb-1 flex items-end justify-between gap-3">
+                  <div>
+                    <div class="text-xs font-bold uppercase tracking-widest text-accent-600 dark:text-accent-400">Canon route</div>
+                    <div class="text-sm text-sea-500 dark:text-sea-400">
+                      {d().canonWatched} of {d().canonTotal} episodes watched · % by watch time
+                    </div>
+                  </div>
+                  <div class="font-display text-3xl font-black tabular-nums text-accent-600 dark:text-accent-400">
+                    {d().canonPct.toFixed(1)}%
                   </div>
                 </div>
-                <div class="font-display text-3xl font-black tabular-nums text-accent-600 dark:text-accent-400">
-                  {d().canonPct.toFixed(1)}%
+                <div class="h-3 overflow-hidden rounded-full bg-sea-200 dark:bg-sea-800">
+                  <div class="voyage-fill h-full rounded-full" style={{ width: `${Math.max(d().canonPct, 1.5)}%` }} />
                 </div>
               </div>
-              <div class="h-3 overflow-hidden rounded-full bg-sea-200 dark:bg-sea-800">
-                <div class="voyage-fill h-full rounded-full" style={{ width: `${Math.max(d().canonPct, 1.5)}%` }} />
-              </div>
-            </div>
 
-            <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <div class="rounded-lg bg-sea-100 px-3 py-2 dark:bg-sea-950/60">
-                <div class="font-display text-lg font-black tabular-nums text-accent-600 dark:text-accent-300">{fmtSpan(d().minDone)}</div>
-                <div class="text-[10px] font-semibold uppercase tracking-wide text-sea-500 dark:text-sea-400">
-                  of {fmtSpan(d().minTotal)}
+              <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div class="rounded-lg bg-sea-100 px-3 py-2 dark:bg-sea-950/60">
+                  <div class="font-display text-lg font-black tabular-nums text-accent-600 dark:text-accent-300">{fmtSpan(d().minDone)}</div>
+                  <div class="text-[10px] font-semibold uppercase tracking-wide text-sea-500 dark:text-sea-400">
+                    of {fmtSpan(d().minTotal)}
+                  </div>
+                </div>
+                <div class="rounded-lg bg-sea-100 px-3 py-2 dark:bg-sea-950/60">
+                  <div class="font-display text-lg font-black tabular-nums text-accent-600 dark:text-accent-300">
+                    {d().totalWatched}/{d().totalEntries}
+                  </div>
+                  <div class="text-[10px] font-semibold uppercase tracking-wide text-sea-500 dark:text-sea-400">Entries</div>
+                </div>
+                <div class="rounded-lg bg-sea-100 px-3 py-2 dark:bg-sea-950/60">
+                  <div class="font-display text-lg font-black tabular-nums text-accent-600 dark:text-accent-300">
+                    {d().onePaceWatched}/{d().onePaceTotal}
+                  </div>
+                  <div class="text-[10px] font-semibold uppercase tracking-wide text-sea-500 dark:text-sea-400">One Pace eps</div>
+                </div>
+                <div class="rounded-lg bg-sea-100 px-3 py-2 dark:bg-sea-950/60">
+                  <div class="font-display text-lg font-black tabular-nums text-teal-600 dark:text-teal-300">{fmtSpan(d().savedSoFarMin)}</div>
+                  <div class="text-[10px] font-semibold uppercase tracking-wide text-sea-500 dark:text-sea-400">Saved vs anime</div>
+                </div>
+                <div class="rounded-lg bg-sea-100 px-3 py-2 dark:bg-sea-950/60">
+                  <div class="font-display text-lg font-black tabular-nums text-accent-600 dark:text-accent-300">
+                    {d().islandsConquered}/{d().islandsTotal}
+                  </div>
+                  <div class="text-[10px] font-semibold uppercase tracking-wide text-sea-500 dark:text-sea-400">Islands</div>
+                </div>
+                <div class="rounded-lg bg-sea-100 px-3 py-2 dark:bg-sea-950/60">
+                  <div class="font-display text-lg font-black tabular-nums text-accent-600 dark:text-accent-300">
+                    {d().sagasConquered}/{d().sagasTotal}
+                  </div>
+                  <div class="text-[10px] font-semibold uppercase tracking-wide text-sea-500 dark:text-sea-400">Sagas</div>
+                </div>
+                <div class="rounded-lg bg-sea-100 px-3 py-2 dark:bg-sea-950/60">
+                  <div class="font-display text-lg font-black tabular-nums text-accent-600 dark:text-accent-300">~{d().chaptersSeen}</div>
+                  <div class="text-[10px] font-semibold uppercase tracking-wide text-sea-500 dark:text-sea-400">Manga chapters</div>
+                </div>
+                <div class="rounded-lg bg-sea-100 px-3 py-2 dark:bg-sea-950/60">
+                  <div class="font-display text-lg font-black tabular-nums text-accent-600 dark:text-accent-300">~{d().animeSeen}</div>
+                  <div class="text-[10px] font-semibold uppercase tracking-wide text-sea-500 dark:text-sea-400">Anime episodes</div>
                 </div>
               </div>
-              <div class="rounded-lg bg-sea-100 px-3 py-2 dark:bg-sea-950/60">
-                <div class="font-display text-lg font-black tabular-nums text-accent-600 dark:text-accent-300">
-                  {d().totalWatched}/{d().totalEntries}
-                </div>
-                <div class="text-[10px] font-semibold uppercase tracking-wide text-sea-500 dark:text-sea-400">Entries</div>
-              </div>
-              <div class="rounded-lg bg-sea-100 px-3 py-2 dark:bg-sea-950/60">
-                <div class="font-display text-lg font-black tabular-nums text-accent-600 dark:text-accent-300">
-                  {d().onePaceWatched}/{d().onePaceTotal}
-                </div>
-                <div class="text-[10px] font-semibold uppercase tracking-wide text-sea-500 dark:text-sea-400">One Pace eps</div>
-              </div>
-              <div class="rounded-lg bg-sea-100 px-3 py-2 dark:bg-sea-950/60">
-                <div class="font-display text-lg font-black tabular-nums text-teal-600 dark:text-teal-300">{fmtSpan(d().savedSoFarMin)}</div>
-                <div class="text-[10px] font-semibold uppercase tracking-wide text-sea-500 dark:text-sea-400">Saved vs anime</div>
-              </div>
-              <div class="rounded-lg bg-sea-100 px-3 py-2 dark:bg-sea-950/60">
-                <div class="font-display text-lg font-black tabular-nums text-accent-600 dark:text-accent-300">
-                  {d().islandsConquered}/{d().islandsTotal}
-                </div>
-                <div class="text-[10px] font-semibold uppercase tracking-wide text-sea-500 dark:text-sea-400">Islands</div>
-              </div>
-              <div class="rounded-lg bg-sea-100 px-3 py-2 dark:bg-sea-950/60">
-                <div class="font-display text-lg font-black tabular-nums text-accent-600 dark:text-accent-300">
-                  {d().sagasConquered}/{d().sagasTotal}
-                </div>
-                <div class="text-[10px] font-semibold uppercase tracking-wide text-sea-500 dark:text-sea-400">Sagas</div>
-              </div>
-              <div class="rounded-lg bg-sea-100 px-3 py-2 dark:bg-sea-950/60">
-                <div class="font-display text-lg font-black tabular-nums text-accent-600 dark:text-accent-300">~{d().chaptersSeen}</div>
-                <div class="text-[10px] font-semibold uppercase tracking-wide text-sea-500 dark:text-sea-400">Manga chapters</div>
-              </div>
-              <div class="rounded-lg bg-sea-100 px-3 py-2 dark:bg-sea-950/60">
-                <div class="font-display text-lg font-black tabular-nums text-accent-600 dark:text-accent-300">~{d().animeSeen}</div>
-                <div class="text-[10px] font-semibold uppercase tracking-wide text-sea-500 dark:text-sea-400">Anime episodes</div>
-              </div>
-            </div>
+            </Show>
 
             <Show when={d().show}>
               {(s) => (

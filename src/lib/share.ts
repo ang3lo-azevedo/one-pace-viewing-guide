@@ -8,6 +8,24 @@ import type { GuideNode } from '../types';
 
 const HASH_PREFIX = '#share=';
 
+export interface ShareOptions {
+  /** Watched & paused episodes. */
+  progress: boolean;
+  /** Watch dates/timestamps (only applies when progress is shared). */
+  dates: boolean;
+  /** Episode & arc ratings + tier list. */
+  ratings: boolean;
+  /** Guide preferences (versions, filters & goal). */
+  prefs: boolean;
+}
+
+export const DEFAULT_SHARE_OPTIONS: ShareOptions = {
+  progress: true,
+  dates: true,
+  ratings: true,
+  prefs: true,
+};
+
 export interface SharedSnapshot {
   v: 1;
   /** Optional display name. */
@@ -78,15 +96,18 @@ async function decompress(encoded: string): Promise<string> {
 }
 
 /** Build the current user's shareable snapshot object. */
-export function buildSnapshot(name?: string): SharedSnapshot {
+export function buildSnapshot(name?: string, opts: ShareOptions = DEFAULT_SHARE_OPTIONS): SharedSnapshot {
   const w: Record<string, number> = {};
-  for (const [id, t] of Object.entries(progress.watched)) w[id] = t > 1 ? Math.floor(t / 1000) : 0;
-
   const h: Record<string, number> = {};
-  for (const [id, t] of Object.entries(progress.half)) if (typeof t === 'number' && t > 1) h[id] = Math.floor(t / 1000);
+  if (opts.progress) {
+    for (const [id, t] of Object.entries(progress.watched)) w[id] = opts.dates && t > 1 ? Math.floor(t / 1000) : 0;
+    for (const [id, t] of Object.entries(progress.half)) if (typeof t === 'number' && t > 1) h[id] = opts.dates ? Math.floor(t / 1000) : 0;
+  }
 
   const r: Record<string, number> = {};
-  for (const [k, v] of Object.entries(trakt.myRatings)) if (typeof v === 'number' && v > 0 && v <= 10) r[k] = v;
+  if (opts.ratings) {
+    for (const [k, v] of Object.entries(trakt.myRatings)) if (typeof v === 'number' && v > 0 && v <= 10) r[k] = v;
+  }
 
   const trimmed = name?.trim();
   return {
@@ -96,23 +117,27 @@ export function buildSnapshot(name?: string): SharedSnapshot {
     w,
     ...(Object.keys(h).length ? { h } : {}),
     ...(Object.keys(r).length ? { r } : {}),
-    p: {
-      canonOnly: prefs.canonOnly,
-      hideNonCanon: prefs.hideNonCanon,
-      hiddenExtras: [...prefs.hiddenExtras],
-      versions: { ...prefs.versions },
-      liveActionPlacement: prefs.liveActionPlacement,
-      splitFinalSaga: prefs.splitFinalSaga,
-      goalDate: prefs.goalDate,
-      goalName: prefs.goalName,
-      goalScope: prefs.goalScope,
-    },
+    ...(opts.prefs
+      ? {
+          p: {
+            canonOnly: prefs.canonOnly,
+            hideNonCanon: prefs.hideNonCanon,
+            hiddenExtras: [...prefs.hiddenExtras],
+            versions: { ...prefs.versions },
+            liveActionPlacement: prefs.liveActionPlacement,
+            splitFinalSaga: prefs.splitFinalSaga,
+            goalDate: prefs.goalDate,
+            goalName: prefs.goalName,
+            goalScope: prefs.goalScope,
+          },
+        }
+      : {}),
   };
 }
 
 /** Encode the current snapshot into a shareable URL fragment link. */
-export async function buildShareUrl(name?: string): Promise<string> {
-  const snap = buildSnapshot(name);
+export async function buildShareUrl(name?: string, opts: ShareOptions = DEFAULT_SHARE_OPTIONS): Promise<string> {
+  const snap = buildSnapshot(name, opts);
   const encoded = await compress(JSON.stringify(snap));
   return `${window.location.origin}${window.location.pathname}${HASH_PREFIX}${encoded}`;
 }
@@ -426,28 +451,32 @@ export function computeSnapshotStats(snap: SharedSnapshot) {
 }
 
 /** Crisp plain-text summary for Discord, WhatsApp, Reddit, etc. */
-export function buildTextSummary(name?: string, shareUrl?: string): string {
+export function buildTextSummary(name?: string, shareUrl?: string, opts: ShareOptions = DEFAULT_SHARE_OPTIONS): string {
   const s = stats();
   const r = myRatings();
   const date = fmtDate(Date.now());
   const heading = name?.trim() ? `${name.trim()}'s One Pace Progress (${date})` : `One Pace Progress (${date})`;
-  const lines = [
-    heading,
-    `• Watched: ${fmtSpan(s.minWatched)} of ${fmtSpan(s.minTotal)} (${s.selPct.toFixed(1)}%) · ${s.selWatched}/${s.selTotal} entries`,
-    `• Canon route: ${s.canonWatched}/${s.canonTotal} (${s.canonPct.toFixed(1)}%) · Islands: ${s.islandsConquered}/${s.islandsTotal} · Sagas: ${s.sagasConquered}/${s.sagasTotal}`,
-    `• One Pace episodes: ${s.onePaceWatched}/${s.onePaceTotal} · Saved vs anime: ${fmtHours(s.savedSoFarMin)}`,
-  ];
-  if (r.show) {
-    const cmp = r.community ? ` (Trakt avg ${r.community.avg.toFixed(1)})` : '';
-    lines.push(`• Show rating: ${r.show.avg.toFixed(1)}/10 from ${r.show.count} ratings${cmp}`);
+  const lines = [heading];
+  if (opts.progress) {
+    lines.push(
+      `• Watched: ${fmtSpan(s.minWatched)} of ${fmtSpan(s.minTotal)} (${s.selPct.toFixed(1)}%) · ${s.selWatched}/${s.selTotal} entries`,
+      `• Canon route: ${s.canonWatched}/${s.canonTotal} (${s.canonPct.toFixed(1)}%) · Islands: ${s.islandsConquered}/${s.islandsTotal} · Sagas: ${s.sagasConquered}/${s.sagasTotal}`,
+      `• One Pace episodes: ${s.onePaceWatched}/${s.onePaceTotal} · Saved vs anime: ${fmtHours(s.savedSoFarMin)}`,
+    );
   }
-  if (r.tiers.length) {
-    lines.push('• Arc tier list:');
-    for (const t of r.tiers) {
-      const items = t.arcs
-        .map((a) => `${a.node.title.replace(/ Arc$/, '')} ${a.rating.toFixed(1)}${a.avg != null ? ` (avg ${a.avg.toFixed(2)})` : ''}`)
-        .join(', ');
-      lines.push(`  ${t.label} (${t.min ? `${t.min}+` : '<6'}): ${items}`);
+  if (opts.ratings) {
+    if (r.show) {
+      const cmp = r.community ? ` (Trakt avg ${r.community.avg.toFixed(1)})` : '';
+      lines.push(`• Show rating: ${r.show.avg.toFixed(1)}/10 from ${r.show.count} ratings${cmp}`);
+    }
+    if (r.tiers.length) {
+      lines.push('• Arc tier list:');
+      for (const t of r.tiers) {
+        const items = t.arcs
+          .map((a) => `${a.node.title.replace(/ Arc$/, '')} ${a.rating.toFixed(1)}${a.avg != null ? ` (avg ${a.avg.toFixed(2)})` : ''}`)
+          .join(', ');
+        lines.push(`  ${t.label} (${t.min ? `${t.min}+` : '<6'}): ${items}`);
+      }
     }
   }
   if (shareUrl) lines.push('', shareUrl);

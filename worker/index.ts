@@ -3,8 +3,10 @@
  * the defaults. It keeps nothing: the preferences are in the link, and the episodes come from
  * the site, so it follows every update of the guide. Runs on Cloudflare Workers, or anywhere
  * that serves a fetch handler. See "Addon with your preferences" in README.md.
+ * /edits/ is another addon, see edits.ts.
  */
 import { buildAddon, decodeOptions, type AddonSource } from '../src/lib/addon.ts';
+import { edits } from './edits.ts';
 
 const SOURCE = 'https://ang3lo-azevedo.github.io/one-pace-viewing-guide/stremio/source.json';
 const FRESH_MS = 10 * 60 * 1000;
@@ -35,12 +37,20 @@ export default {
   async fetch(request: Request): Promise<Response> {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
     if (request.method !== 'GET' && request.method !== 'HEAD') return json({ error: 'method not allowed' }, 405);
+    const page = new URL(request.url).pathname;
     let path: string;
     try {
-      path = decodeURIComponent(new URL(request.url).pathname);
+      path = decodeURIComponent(page);
     } catch {
       return json({ error: 'bad path' }, 400);
     }
+    if (page.startsWith('/edits/'))
+      try {
+        const body = await edits(page.slice('/edits/'.length));
+        return body ? json(body, 200, 3600) : json({ error: 'not found' }, 404);
+      } catch {
+        return json({ error: 'the edits could not be read, try again later' }, 502);
+      }
     const m = path.match(/^(?:\/([^/]{1,300}))?\/(manifest|(?:catalog|meta)\/.+)\.json$/);
     if (!m) return json({ error: 'not found' }, 404);
     try {

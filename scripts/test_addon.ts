@@ -114,5 +114,33 @@ assert.equal(((await (await ask('/manifest.json')).json()) as any).name, 'One Pa
 assert.equal(((await (await ask('/hide.movies/catalog/movie/opguide-films.json')).json()) as any).metas.some((f: any) => /Movie/.test(f.name)), false);
 assert.ok(((await (await ask('/canon/meta/series/opguide.json')).json()) as any).meta.videos.length > 400);
 for (const bad of ['/', '/x', '/meta/series/other.json', '/%E0%A4%A']) assert.ok((await ask(bad)).status >= 400, bad);
+
+const rows: Record<string, [string, string, string][]> = {
+  'One Piece': [['opguide', 'One Pace Viewing Guide', 'One Pace and the specials.'], ['funpace', 'Fun Pace', "One Piece's filler arcs."]],
+  Naruto: [['narutoguide', 'Naruto Watch Guide', 'Naruto without filler.'], ['narutorecut', 'NaruCannon Recut', 'All of Naruto and Shippuden.']],
+  'Dragon Ball': [['dragonballguide', 'Dragon Ball Watch Guide', 'The films, Super and Daima.']],
+};
+globalThis.fetch = async (url: any) => {
+  const genre = decodeURIComponent(String(url)).match(/genre=(.+)\.json$/)?.[1];
+  if (genre) return new Response(JSON.stringify({ metas: rows[genre].map(([id, name, description]) => ({ id, type: 'series', name, description })) }));
+  return new Response(JSON.stringify({ catalogs: [{ id: 'anime_edits', extra: [{ name: 'genre', options: ['All', 'Watch guides', ...Object.keys(rows)] }] }] }));
+};
+assert.equal(((await (await ask('/edits/manifest.json')).json()) as any).name, 'Anime Edits Search');
+for (const [query, ids] of Object.entries({
+  naruto: ['narutoguide', 'narutorecut'],
+  'Naruto Shippūden': ['narutorecut'],
+  'one piece': ['opguide', 'funpace'],
+  dragonball: ['dragonballguide'],
+  'dragon ball sup': ['dragonballguide'],
+  'watch guide': ['narutoguide', 'dragonballguide'],
+  'breaking bad': [],
+  filler: [],
+  'a&b=c?': [],
+  '!': [],
+})) {
+  const found = (await (await ask(`/edits/catalog/anime/anime_edits_search/search=${encodeURIComponent(query)}.json`)).json()) as any;
+  assert.deepEqual(found.metas.map((x: any) => x.id), ids, `search for "${query}"`);
+}
+for (const bad of ['/edits/', '/edits/x', '/edits/catalog/anime/anime_edits_search.json']) assert.equal((await ask(bad)).status, 404, bad);
 console.log(`Addon preferences OK (${cases.length} sets match the site)`);
 process.exit(0);

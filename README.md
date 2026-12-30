@@ -59,6 +59,9 @@ Then put the address it prints in `addonUrl` in `src/config.ts`. Preferences > W
 link to copy once it is set. `scripts/test_addon.ts` checks on every build that the addon lists
 what the page lists, for each preference.
 
+It also answers searches for [Anime Edits](https://github.com/ang3lo-azevedo/AIOStreams-config/tree/main/anime-edits)
+at `/edits/manifest.json` (`worker/edits.ts`), since that list is plain files, which can't.
+
 ## Data
 
 `src/data/data.json` holds all episode data (sagas, arcs, sections, episodes, links,

@@ -11,8 +11,8 @@ The addon has no videos of its own: episodes keep the ids of the One Pace addons
 of the original anime ("tt0388629:10:1"), so the addons you have installed find the streams,
 and an episode watched here is the same episode there.
 
-  * The Fun Pace cuts of G-8 and Brook's Struggle are in no addon, so they are left out and
-    the original episodes are used.
+  * The Fun Pace cuts of G-8 and Brook's Struggle come from the Fun Pace addon, whose other
+    episodes are in trakt.json too.
   * An entry covering several anime episodes ("Z's Ambition (Eps 575-578)") becomes one video each.
   * Films and film-like specials are marked as films: addons only find a film's streams when it
     is opened as a film.
@@ -45,10 +45,11 @@ SITE = "https://ang3lo-azevedo.github.io/one-pace-viewing-guide"
 ANIME = "tt0388629"
 CINEMETA = "https://v3-cinemeta.strem.io/meta/series/%s.json"
 ONE_PACE = "https://onepace.e6ip.com/meta/series/%s.json"
+FUN_PACE = "https://ang3lo-azevedo.github.io/fun-pace-addon"
 # Other series the guide's episodes come from, for their pictures and texts.
 SERIES = [CINEMETA % ANIME, CINEMETA % "tt11737520", CINEMETA % "tt33992229"] + [
     ONE_PACE % i for i in ("pp_onepacee", "pp_onipace", "pp_KUMA_SHAVED")
-]
+] + [f"{FUN_PACE}/meta/series/funpace.json"]
 # Anime episodes Cinemeta does not list: 590 is a crossover with Toriko and Dragon Ball Z.
 NOT_IN_CINEMETA = {590}
 # Arcs without a season on Trakt that are part of the one before (G-8 is in Skypiea).
@@ -232,7 +233,7 @@ def build():
                 video["thumbnail"] = info["thumbnail"]
             if ep.get("runtime") and len(ids) == 1:
                 video["runtime"] = ep["runtime"]
-            if group["kind"] == "filler":
+            if group["kind"] in ("filler", "funpace"):
                 video["filler"] = True
             videos.append(video)
         return {"videos": videos}
@@ -244,8 +245,8 @@ def build():
             groups = []
             for group in node["groups"]:
                 version = group.get("version") or node.get("version")
-                # Alternatives you cannot pick, and the cuts no addon has.
-                if (group["isAlternative"] and not version) or version in ("g8:funpace", "boatpiece:funpace"):
+                # Alternatives you cannot pick.
+                if group["isAlternative"] and not version:
                     continue
                 entries = []
                 for ep in group["episodes"]:
@@ -278,6 +279,8 @@ def build():
             print(f"::warning::Stremio addon: no poster for {saga['title']}")
         sagas.append({"id": saga["id"], "title": saga["title"], **({"poster": poster} if poster else {}), "nodes": nodes})
 
+    for vid, found in get(f"{FUN_PACE}/trakt.json")["videos"].items():
+        trakt.setdefault(vid, found)
     if count < 500:
         raise AddonError(f"only {count} episodes")
     write("trakt.json", {"shows": TRAKT_SHOWS, "videos": trakt})

@@ -87,11 +87,9 @@ const HIDEABLE = ['liveAction', 'movies', 'specials', 'filler', 'original'];
 const LIVE_ACTION = ['arc', 'safe', 'post-enies-lobby-arc', 'thriller-bark-arc', 'dressrosa-arc'];
 /** Live Action by season once safe, as in layout.ts. */
 const SEASON_SAFE_ARC: Record<string, string> = { '1': 'post-enies-lobby-arc', '2': 'dressrosa-arc' };
-/** No addon has the Fun Pace cuts, so these are not a choice here. */
-const FIXED: Versions = { g8: 'original', boatpiece: 'original' };
 
 export const DEFAULT_OPTIONS: AddonOptions = {
-  versions: { ...readVersions({}), ...FIXED },
+  versions: readVersions({}),
   liveAction: 'arc',
   hidden: [],
   canonOnly: false,
@@ -108,7 +106,7 @@ export const DEFAULT_OPTIONS: AddonOptions = {
 export function encodeOptions(o: AddonOptions): string {
   const parts: string[] = [];
   for (const [key, value] of Object.entries(o.versions))
-    if (!(key in FIXED) && value !== DEFAULT_OPTIONS.versions[key]) parts.push(`${key}.${value}`);
+    if (value !== DEFAULT_OPTIONS.versions[key]) parts.push(`${key}.${value}`);
   if (o.liveAction !== 'arc') parts.push(`live.${o.liveAction}`);
   const hidden = HIDEABLE.filter((x) => o.hidden.includes(x));
   if (hidden.length) parts.push(`hide.${hidden.join('_')}`);
@@ -134,7 +132,7 @@ export function decodeOptions(text: string): AddonOptions {
     else if (key === 'split') o.splitFinalSaga = true;
     else if (key === 'rating' && value === 'trakt') o.rating = 'trakt';
     else if (key === 'nonames') o.hideNames = true;
-    else if (!(key in FIXED) && versionSet.get(key)?.options.some((x) => x.value === value)) o.versions[key] = value;
+    else if (versionSet.get(key)?.options.some((x) => x.value === value)) o.versions[key] = value;
   }
   return o;
 }
@@ -333,7 +331,7 @@ export function buildAddon(source: AddonSource, o: AddonOptions) {
   return {
     manifest: {
       id: 'io.github.ang3lo-azevedo.one-pace-viewing-guide',
-      version: '1.3.0',
+      version: '1.4.0',
       name: 'One Pace Viewing Guide',
       description:
         'The One Pace viewing guide as one series, in watch order. It has no videos itself: install a One Pace addon and your usual addons for the streams.',

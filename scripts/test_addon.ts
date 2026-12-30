@@ -19,8 +19,7 @@ assert.equal(arcs.get(36), 'Egghead');
 
 const cases: Partial<AddonOptions>[] = [{}];
 for (const set of VERSION_SETS)
-  if (set.key !== 'g8' && set.key !== 'boatpiece')
-    for (const o of set.options) if (o.value !== set.default) cases.push({ versions: { [set.key]: o.value } });
+  for (const o of set.options) if (o.value !== set.default) cases.push({ versions: { [set.key]: o.value } });
 for (const liveAction of ['safe', 'post-enies-lobby-arc', 'thriller-bark-arc', 'dressrosa-arc']) cases.push({ liveAction });
 for (const x of ['liveAction', 'movies', 'specials', 'filler', 'original']) cases.push({ hidden: [x] });
 cases.push(
@@ -107,7 +106,7 @@ try {
   await vite.close();
 }
 
-assert.deepEqual(decodeOptions('nonsense~live.moon~hide.everything~fishman.x~g8.funpace'), DEFAULT_OPTIONS);
+assert.deepEqual(decodeOptions('nonsense~live.moon~hide.everything~fishman.x~g8.x'), DEFAULT_OPTIONS);
 const { default: worker } = await import('../worker/index.ts');
 globalThis.fetch = async () => new Response(JSON.stringify(source));
 const ask = (path: string) => worker.fetch(new Request(`https://x.test${path}`));

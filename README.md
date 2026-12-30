@@ -36,8 +36,9 @@ https://ang3lo-azevedo.github.io/one-pace-viewing-guide/stremio/manifest.json
 ```
 
 It lists episodes and has no videos itself. For the streams, also install a One Pace addon and
-whichever addons you use for normal films and series. It follows the default preferences, with
-the original anime episodes for G-8 and Brook's Struggle, since no addon has their paced cuts.
+whichever addons you use for normal films and series. It follows the default preferences, where
+G-8 and Brook's Struggle are Fun Pace's cuts: those need the
+[Fun Pace addon](https://github.com/ang3lo-azevedo/fun-pace-addon).
 
 Every build makes it from the same data as the site, so there is nothing to host or update
 separately: `scripts/build_stremio_addon.py` finds each entry's videos, `src/lib/addon.ts` picks

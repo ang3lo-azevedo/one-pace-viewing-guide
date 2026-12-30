@@ -57,8 +57,8 @@ export default function AddonLink() {
         </label>
         <p class="mt-1 text-[11px] leading-snug text-sea-500 dark:text-sea-400">
           Add this link to Stremio or AIOStreams to get the guide there as one series, with the versions, placement and extras you
-          picked here. If you change them later, copy the link again and replace the old one. G-8 and Brook's Struggle use the
-          original anime episodes, since no addon has their Fun Pace cuts.
+          picked here. If you change them later, copy the link again and replace the old one. The Fun Pace cuts of G-8 and Brook's
+          Struggle need the <a class="underline" href="https://ang3lo-azevedo.github.io/fun-pace-addon/">Fun Pace addon</a>.
         </p>
       </div>
     </Show>

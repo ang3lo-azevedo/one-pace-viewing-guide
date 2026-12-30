@@ -44,6 +44,8 @@ SITE = "https://ang3lo-azevedo.github.io/one-pace-viewing-guide"
 
 ANIME = "tt0388629"
 CINEMETA = "https://v3-cinemeta.strem.io/meta/series/%s.json"
+# Its episodes are in the anime's own order. Cinemeta's pictures are often gone, these are not.
+TVMAZE = "https://api.tvmaze.com/shows/1505/episodes"
 ONE_PACE = "https://onepace.e6ip.com/meta/series/%s.json"
 FUN_PACE = "https://ang3lo-azevedo.github.io/fun-pace-addon"
 # Other series the guide's episodes come from, for their pictures and texts.
@@ -158,7 +160,9 @@ def title_of(ep, known):
 def build():
     data = json.load(open(DATA, encoding="utf-8"))
     with ThreadPoolExecutor(6) as pool:
+        stills = pool.submit(get, TVMAZE)
         metas = [r["meta"] for r in pool.map(get, SERIES)]
+        stills = [(e["image"] or {}).get("original") for e in stills.result()]
     known = {v["id"]: v for m in metas for v in m["videos"]}
     anime = sorted(
         (v for v in metas[0]["videos"] if v["season"] > 0),
@@ -166,6 +170,9 @@ def build():
     )
     numbered = (n for n in itertools.count(1) if n not in NOT_IN_CINEMETA)
     anime_id = {n: v["id"] for n, v in zip(numbered, anime)}
+    for n, vid in anime_id.items():
+        if n <= len(stills) and stills[n - 1]:
+            known[vid] = {**known[vid], "thumbnail": stills[n - 1]}
     for e in (e for s in data["sagas"] for n in s["nodes"] for g in n["groups"] for e in g["episodes"]):
         link = urllib.parse.unquote(e["links"].get("stremio") or "").rsplit("/", 1)[-1]
         first = anime_numbers((e.get("anime") or "").split(",")[0])

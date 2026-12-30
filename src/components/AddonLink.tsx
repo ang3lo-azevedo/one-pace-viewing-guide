@@ -6,6 +6,7 @@ import { prefs } from '../store/prefs';
 /** The guide's Stremio / AIOStreams addon, as a link carrying the current preferences. */
 export default function AddonLink() {
   const [hideNames, setHideNames] = createSignal(false);
+  const [sagas, setSagas] = createSignal(false);
   const [copied, setCopied] = createSignal(false);
   const link = () => {
     const options = encodeOptions({
@@ -14,6 +15,7 @@ export default function AddonLink() {
       hidden: prefs.hiddenExtras,
       canonOnly: prefs.canonOnly,
       hideNonCanon: prefs.hideNonCanon,
+      seasons: sagas() ? 'saga' : 'arc',
       splitFinalSaga: prefs.splitFinalSaga,
       rating: prefs.ratingsShown === 'trakt' ? 'trakt' : 'imdb',
       hideNames: hideNames(),
@@ -48,6 +50,10 @@ export default function AddonLink() {
         <label class="mt-2 flex items-center gap-2 text-xs text-sea-600 dark:text-sea-300">
           <input type="checkbox" checked={hideNames()} onChange={(e) => setHideNames(e.currentTarget.checked)} />
           Leave out episode names (no spoilers)
+        </label>
+        <label class="mt-1 flex items-center gap-2 text-xs text-sea-600 dark:text-sea-300">
+          <input type="checkbox" checked={sagas()} onChange={(e) => setSagas(e.currentTarget.checked)} />
+          One season per saga instead of per arc
         </label>
         <p class="mt-1 text-[11px] leading-snug text-sea-500 dark:text-sea-400">
           Add this link to Stremio or AIOStreams to get the guide there as one series, with the versions, placement and extras you

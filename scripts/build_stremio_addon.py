@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Every episode the Stremio / AIOStreams addon can list: public/stremio/source.json.
+"""Every episode the Stremio / AIOStreams addon can list: public/stremio/source.json, and what
+each is on Trakt: public/stremio/trakt.json, for tools that sync the addon's episodes.
 
 The addon shows the guide as one series, "One Pace Viewing Guide", plus a list of its films.
 This script resolves each entry of the guide to the videos it plays as; src/lib/addon.ts picks
@@ -50,7 +51,12 @@ SERIES = [CINEMETA % ANIME, CINEMETA % "tt11737520", CINEMETA % "tt33992229"] + 
 ]
 # Anime episodes Cinemeta does not list: 590 is a crossover with Toriko and Dragon Ball Z.
 NOT_IN_CINEMETA = {590}
-# Season posters: the One Pace addon has one per arc, so each saga shows its main arc's.
+# Arcs without a season on Trakt that are part of the one before (G-8 is in Skypiea).
+NO_SEASON = {"g8-arc"}
+# Season posters come from the One Pace addon, which names some arcs differently and has some
+# apart. With a season per saga, each saga shows its main arc's.
+POSTERS = "https://cdn.jsdelivr.net/gh/6ip/onepace-assets-prm@main/public/poster-s/poster-s_%s.jpg"
+ARC_NAMES = {"Fish-Man Island": "Fishman Island", "Wano Country": "Wano"}
 SAGA_ARCS = {
     "East Blue Saga": "Romance Dawn",
     "Alabasta Saga": "Alabasta",
@@ -64,7 +70,21 @@ SAGA_ARCS = {
     "Wano Country Saga": "Wano",
     "Final Saga": "Egghead",
 }
-ELBAPH_POSTER = "https://media.trakt.tv/seasons/518642/medium/poster.webp"
+ARC_POSTERS = {
+    "The Adventures of Buggy's Crew": POSTERS % "BUGGY",
+    "Diary of Koby-Meppo": POSTERS % "KOBY",
+    "The Adventures of the Straw Hats": POSTERS % "STRAW",
+    "Elbaph": "https://media.trakt.tv/seasons/518642/medium/poster.webp",
+}
+
+
+# The ids of the Trakt shows the guide uses, for trakt.json.
+TRAKT_SHOWS = {
+    "one-pace": {"tmdb": "323243"},
+    "one-piece": {"imdb": ANIME, "tmdb": "37854"},
+    "one-piece-2023": {"imdb": "tt11737520", "tmdb": "111110"},
+    "one-piece-log-fish-man-island-saga": {"imdb": "tt33992229", "tmdb": "334601"},
+}
 
 
 class AddonError(Exception):
@@ -83,10 +103,25 @@ def get(url):
             time.sleep(2 * (attempt + 1))
 
 
-def write(source):
+def write(name, content):
     os.makedirs(OUT, exist_ok=True)
-    with open(os.path.join(OUT, "source.json"), "w", encoding="utf-8") as f:
-        json.dump(source, f, ensure_ascii=False, separators=(",", ":"))
+    with open(os.path.join(OUT, name), "w", encoding="utf-8") as f:
+        json.dump(content, f, ensure_ascii=False, separators=(",", ":"))
+
+
+def on_trakt(ep, ids, numbers):
+    """For each video, its Trakt episodes as [show, season, number], or its film's IMDb id."""
+    if ep.get("traktMovie"):
+        return {ids[0]: ep["traktMovie"].get("imdb")} if ep["traktMovie"].get("imdb") else {}
+    if ep.get("traktEpisode"):
+        t = ep["traktEpisode"]
+        return {ids[0]: [[t.get("show", "one-pace"), t["season"], t["number"]]]}
+    anime = [["one-piece", season, number] for season, number, _ in ep.get("traktAnime") or []]
+    if not anime:
+        return {}
+    if len(ids) == 1:
+        return {ids[0]: anime}
+    return {i: [a] for i, n in zip(ids, numbers) for a in anime if a[2] == n}
 
 
 def anime_numbers(text):
@@ -139,7 +174,7 @@ def build():
     arc_posters = {s["name"]: s.get("poster") for s in metas[3].get("seasons") or []}
 
     today = datetime.date.today().isoformat()
-    left_out, count = [], 0
+    left_out, count, trakt = [], 0, {}
 
     def resolve(node, group, ep):
         """The entry as {"videos": [...]} or {"film": {...}}, or None when no addon has it."""
@@ -167,6 +202,9 @@ def build():
             if ep.get("released"):
                 film["year"] = ep["released"][:4]
             return {"film": film}
+        for vid, found in on_trakt(ep, ids, numbers).items():
+            if trakt.setdefault(vid, found) != found:
+                raise AddonError(f"{vid} is both {trakt[vid]} and {found} on Trakt")
         videos = []
         for i, vid in enumerate(ids):
             info = known.get(vid) or {}
@@ -199,7 +237,7 @@ def build():
             videos.append(video)
         return {"videos": videos}
 
-    sagas = []
+    sagas, season = [], 0
     for saga in data["sagas"]:
         nodes = []
         for node in saga["nodes"]:
@@ -220,7 +258,21 @@ def build():
                     entries.append(entry)
                 keep = {k: group[k] for k in ("id", "kind", "version", "setting", "afterEpisode") if group.get(k)}
                 groups.append({**keep, "entries": entries})
-            nodes.append({"id": node["id"], "type": node["type"], "title": node["title"], **({"version": node["version"]} if node.get("version") else {}), "groups": groups})
+            out = {"id": node["id"], "type": node["type"], "title": node["title"]}
+            if node.get("version"):
+                out["version"] = node["version"]
+            if node["type"] == "arc" and node["id"] not in NO_SEASON:
+                # Trakt's number; an arc Trakt does not have yet (Elbaph) comes next.
+                number = (node.get("traktSeason") or {}).get("number") or season + 1
+                if number <= season:
+                    raise AddonError(f"{node['title']} is season {number}, after season {season}")
+                out["season"] = season = number
+                name = re.sub(r" Arc$", "", node["title"])
+                out["poster"] = arc_posters.get(ARC_NAMES.get(name, name)) or ARC_POSTERS.get(name)
+                if not out["poster"]:
+                    print(f"::warning::Stremio addon: no poster for {name}")
+                    del out["poster"]
+            nodes.append({**out, "groups": groups})
         poster = arc_posters.get(SAGA_ARCS.get(saga["title"]))
         if not poster:
             print(f"::warning::Stremio addon: no poster for {saga['title']}")
@@ -228,7 +280,9 @@ def build():
 
     if count < 500:
         raise AddonError(f"only {count} episodes")
-    write({"poster": metas[3].get("poster"), "arcPosters": {"egghead-arc": arc_posters.get("Egghead"), "elbaph-arc": ELBAPH_POSTER}, "sagas": sagas})
+    write("trakt.json", {"shows": TRAKT_SHOWS, "videos": trakt})
+    # arcPosters: workers deployed before 1.3.0 read it.
+    write("source.json", {"poster": metas[3].get("poster"), "arcPosters": {}, "sagas": sagas})
     print(f"Stremio addon: {count} episodes resolved; left out: {', '.join(left_out) or 'none'}")
 
 
@@ -239,7 +293,8 @@ def main():
         # Shown as a warning on the GitHub Actions run.
         print(f"::warning::Stremio addon: {exc}; keeping the published list")
         try:
-            write(get(f"{SITE}/stremio/source.json"))
+            for name in ("source.json", "trakt.json"):
+                write(name, get(f"{SITE}/stremio/{name}"))
         except (OSError, ValueError) as again:
             sys.exit(f"Stremio addon: could not get the published list either ({again})")
 

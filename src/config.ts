@@ -11,7 +11,7 @@ export const config = {
    * Where worker/ runs, without a slash at the end ("https://one-pace-guide.<you>.workers.dev").
    * Empty: Preferences does not offer an addon link with your preferences.
    */
-  addonUrl: '',
+  addonUrl: 'https://one-pace-guide.nos4a2.workers.dev',
 };
 
 export const traktConfigured = (): boolean => config.traktClientId.length > 0;

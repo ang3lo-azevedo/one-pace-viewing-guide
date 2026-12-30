@@ -17,6 +17,9 @@ export interface AddonOptions {
   hidden: string[];
   canonOnly: boolean;
   hideNonCanon: boolean;
+  /** A season per arc, numbered as on Trakt, or per saga. */
+  seasons: 'arc' | 'saga';
+  /** With a season per saga: Egghead and Elbaph apart. */
   splitFinalSaga: boolean;
   rating: 'imdb' | 'trakt';
   /** Episode names left out, as with Spoiler-safe on the site. */
@@ -66,11 +69,13 @@ interface SourceNode {
   type: string;
   title: string;
   version?: string;
+  /** Arcs: the season's number (Trakt's) and picture. G-8 has none: it belongs to Skypiea. */
+  season?: number;
+  poster?: string;
   groups: SourceGroup[];
 }
 export interface AddonSource {
   poster: string;
-  arcPosters: Record<string, string>;
   sagas: { id: string; title: string; poster?: string; nodes: SourceNode[] }[];
 }
 
@@ -91,6 +96,7 @@ export const DEFAULT_OPTIONS: AddonOptions = {
   hidden: [],
   canonOnly: false,
   hideNonCanon: false,
+  seasons: 'arc',
   splitFinalSaga: false,
   rating: 'imdb',
   hideNames: false,
@@ -108,6 +114,7 @@ export function encodeOptions(o: AddonOptions): string {
   if (hidden.length) parts.push(`hide.${hidden.join('_')}`);
   if (o.canonOnly) parts.push('canon');
   if (o.hideNonCanon) parts.push('storyonly');
+  if (o.seasons === 'saga') parts.push('sagas');
   if (o.splitFinalSaga) parts.push('split');
   if (o.rating === 'trakt') parts.push('rating.trakt');
   if (o.hideNames) parts.push('nonames');
@@ -123,6 +130,7 @@ export function decodeOptions(text: string): AddonOptions {
     else if (key === 'hide') o.hidden = value.split('_').filter((x) => HIDEABLE.includes(x));
     else if (key === 'canon') o.canonOnly = true;
     else if (key === 'storyonly') o.hideNonCanon = true;
+    else if (key === 'sagas') o.seasons = 'saga';
     else if (key === 'split') o.splitFinalSaga = true;
     else if (key === 'rating' && value === 'trakt') o.rating = 'trakt';
     else if (key === 'nonames') o.hideNames = true;
@@ -210,6 +218,8 @@ function entriesOf(node: SourceNode, o: AddonOptions, move: (arc: string, item: 
 }
 
 interface Season {
+  /** Fixed for arcs, so a season's rating stays with its arc whatever is left out. */
+  number?: number;
   title: string;
   poster?: string;
   items: Item[];
@@ -221,6 +231,22 @@ function seasonsOf(source: AddonSource, o: AddonOptions): Season[] {
   const sagas = source.sagas.map((saga) => ({ saga, nodes: saga.nodes.map((node) => ({ node, items: entriesOf(node, o, move) })) }));
 
   const seasons: Season[] = [];
+  if (o.seasons === 'arc') {
+    for (const { nodes } of sagas) {
+      const first = nodes.find(({ node }) => node.season)?.node;
+      let season: Season | undefined;
+      for (const { node, items } of nodes) {
+        // Specials and filler belong to the arc before them; those that open a saga, to its first arc.
+        const arc = node.season ? node : season ? undefined : first;
+        if (arc && arc.season !== season?.number) {
+          season = { number: arc.season, title: arc.title.replace(/ Arc$/, ''), poster: arc.poster, items: [] };
+          seasons.push(season);
+        }
+        season?.items.push(...items, ...(moved.get(node.id) ?? []));
+      }
+    }
+    return seasons;
+  }
   sagas.forEach(({ saga, nodes }, i) => {
     const split = o.splitFinalSaga && i === sagas.length - 1;
     let season: Season = { title: saga.title, poster: saga.poster, items: [] };
@@ -230,7 +256,7 @@ function seasonsOf(source: AddonSource, o: AddonOptions): Season[] {
       const all = [...items, ...(moved.get(node.id) ?? [])];
       if (split && node.type === 'arc') {
         // Specials before the first arc join it (layout.ts).
-        season = { title: node.title.replace(/ Arc$/, ''), poster: source.arcPosters[node.id], items: waiting.splice(0) };
+        season = { title: node.title.replace(/ Arc$/, ''), poster: node.poster, items: waiting.splice(0) };
         seasons.push(season);
       }
       (split && !seasons.includes(season) ? waiting : season.items).push(...all);
@@ -251,6 +277,7 @@ export function buildAddon(source: AddonSource, o: AddonOptions) {
 
   for (const season of seasonsOf(source, o)) {
     let number = 0;
+    const at = season.number ?? seasons.length + 1;
     for (const { entry, inside, noPause } of season.items) {
       const film = entry.film;
       if (film && !seen.has(film.id)) {
@@ -273,13 +300,13 @@ export function buildAddon(source: AddonSource, o: AddonOptions) {
       for (const v of entry.videos ?? []) {
         if (seen.has(v.id)) continue;
         seen.add(v.id);
-        if (!number) seasons.push({ season: seasons.length + 1, name: season.title, ...(season.poster && { poster: season.poster }) });
+        if (!number) seasons.push({ season: at, name: season.title, ...(season.poster && { poster: season.poster }) });
         number++;
         const rating = score(v);
         videos.push({
           id: v.id,
           title: o.hideNames ? v.label : v.title,
-          season: seasons.length,
+          season: at,
           episode: number,
           released: `${v.released}T00:00:00.000Z`,
           overview: lines(v.facts, ...(noPause ? v.notes.filter((n) => !/^Pause at/i.test(n)) : v.notes), o.hideNames ? '' : v.text),
@@ -301,12 +328,12 @@ export function buildAddon(source: AddonSource, o: AddonOptions) {
     background: 'https://images.metahub.space/background/medium/tt0388629/img',
     genres: ['Animation', 'Action', 'Adventure'],
     description:
-      'One Piece in the best order: One Pace, the specials, Live Action and the filler worth watching, saga by saga. The films are in their own list.',
+      'One Piece in the best order: One Pace, the specials, Live Action and the filler worth watching, arc by arc. The films are in their own list.',
   };
   return {
     manifest: {
       id: 'io.github.ang3lo-azevedo.one-pace-viewing-guide',
-      version: '1.2.0',
+      version: '1.3.0',
       name: 'One Pace Viewing Guide',
       description:
         'The One Pace viewing guide as one series, in watch order. It has no videos itself: install a One Pace addon and your usual addons for the streams.',

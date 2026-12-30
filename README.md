@@ -28,8 +28,8 @@ is kept in the browser's `localStorage` and can be exported or imported as JSON.
 
 ## Stremio and AIOStreams addon
 
-The guide is also an addon: one series, "One Pace Viewing Guide", with a season per saga and
-the main route in watch order, plus a list of the films and when to watch each. Install it in Stremio or add it to AIOStreams as a custom addon:
+The guide is also an addon: one series, "One Pace Viewing Guide", with a season per arc,
+numbered as on Trakt, and the main route in watch order, plus a list of the films and when to watch each. Install it in Stremio or add it to AIOStreams as a custom addon:
 
 ```
 https://ang3lo-azevedo.github.io/one-pace-viewing-guide/stremio/manifest.json
@@ -46,7 +46,7 @@ and orders them, and `scripts/build_addon_files.ts` writes the files to `public/
 ### Addon with your preferences
 
 `worker/` serves the same addon with the preferences in its link (versions, placement, hidden
-extras, canon only, rating source), read from the site's list, so it needs no updates either and
+extras, canon only, a season per arc or per saga, rating source), read from the site's list, so it needs no updates either and
 stores nothing. To run it on Cloudflare Workers (the free plan is enough):
 
 ```bash

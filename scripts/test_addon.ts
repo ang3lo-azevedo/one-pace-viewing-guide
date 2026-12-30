@@ -13,6 +13,10 @@ import { VERSION_SETS } from '../src/lib/versions.ts';
 const source: AddonSource = JSON.parse(readFileSync(new URL('../public/stremio/source.json', import.meta.url), 'utf-8'));
 const entries = new Map(source.sagas.flatMap((s) => s.nodes.flatMap((n) => n.groups.flatMap((g) => g.entries.map((e) => [e.id, e] as const)))));
 
+const arcs = new Map(source.sagas.flatMap((s) => s.nodes.flatMap((n) => (n.season ? [[n.season, n.title.replace(/ Arc$/, '')] as const] : []))));
+assert.equal(arcs.get(1), 'Romance Dawn');
+assert.equal(arcs.get(36), 'Egghead');
+
 const cases: Partial<AddonOptions>[] = [{}];
 for (const set of VERSION_SETS)
   if (set.key !== 'g8' && set.key !== 'boatpiece')
@@ -22,9 +26,11 @@ for (const x of ['liveAction', 'movies', 'specials', 'filler', 'original']) case
 cases.push(
   { canonOnly: true },
   { hideNonCanon: true },
-  { splitFinalSaga: true },
+  { seasons: 'saga' },
+  { seasons: 'saga', splitFinalSaga: true },
+  { seasons: 'saga', hidden: ['liveAction', 'specials'], versions: { fishman: 'hybrid' } },
   { rating: 'trakt', hideNames: true },
-  { canonOnly: true, splitFinalSaga: true, versions: { fishman: 'hybrid', wano: 'paced', egghead: 'kuma', adventures: 'original' } },
+  { seasons: 'saga', canonOnly: true, splitFinalSaga: true, versions: { fishman: 'hybrid', wano: 'paced', egghead: 'kuma', adventures: 'original' } },
   { hidden: ['movies', 'filler'], liveAction: 'safe', versions: { fishman: 'onepace', strongworld: 'post-war', monsters: 'after', asl: 'skip' } },
   { hideNonCanon: true, hidden: ['liveAction'], versions: { adventures: 'both', scene491: 'skip', scene954: 'skip' } },
 );
@@ -88,7 +94,12 @@ try {
     const name = link || 'the defaults';
     assert.deepEqual(meta.videos.map((v: any) => v.id), videos, `episodes with ${name}`);
     assert.deepEqual(files['catalog/movie/opguide-films'].metas.map((f: any) => f.id), films, `films with ${name}`);
-    assert.deepEqual(meta.seasons.map((s: any) => s.name), titles, `seasons with ${name}`);
+    if (o.seasons === 'saga') assert.deepEqual(meta.seasons.map((s: any) => s.name), titles, `seasons with ${name}`);
+    else
+      for (const s of meta.seasons) assert.equal(s.name, arcs.get(s.season), `season ${s.season} with ${name}`);
+    const places = meta.videos.map((v: any) => v.season * 1000 + v.episode);
+    assert.deepEqual(places, [...new Set(places)].sort((a: any, b: any) => a - b), `numbering with ${name}`);
+    assert.deepEqual([...new Set(meta.videos.map((v: any) => v.season))], meta.seasons.map((s: any) => s.season));
     if (o.hideNames) assert.ok(meta.videos.every((v: any) => !v.title.includes(' - ')));
     if (process.argv.includes('-v')) console.log(`${name}: ${videos.length} episodes, ${films.length} films, ${titles.length} seasons`);
   }

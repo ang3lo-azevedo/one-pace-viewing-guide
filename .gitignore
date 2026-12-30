@@ -3,6 +3,8 @@ dist/
 *.local
 .DS_Store
 .vite/
+# Built by scripts/build_stremio_addon.py
+public/stremio/
 
 # Harness-generated system skills (not part of this project)
 skills/

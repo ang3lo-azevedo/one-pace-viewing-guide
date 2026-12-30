@@ -26,6 +26,22 @@ is kept in the browser's `localStorage` and can be exported or imported as JSON.
 - Counters for movies, specials, Live Action, filler and original anime. Alternative versions are optional and count the main version as done.
 - Installable as an app (PWA) and usable offline once loaded.
 
+## Stremio and AIOStreams addon
+
+The guide is also an addon: one series, "One Pace Viewing Guide", with a season per saga and
+the main route in watch order. Install it in Stremio or add it to AIOStreams as a custom addon:
+
+```
+https://ang3lo-azevedo.github.io/one-pace-viewing-guide/stremio/manifest.json
+```
+
+It lists episodes and has no videos itself. For the streams, also install a One Pace addon and
+whichever addons you use for normal films and series. It follows the default preferences, with
+the original anime episodes for G-8 and Brook's Struggle, since no addon has their paced cuts.
+
+`scripts/build_stremio_addon.py` writes it to `public/stremio/` on every build, from the same
+data as the site, so there is nothing to host or update separately.
+
 ## Data
 
 `src/data/data.json` holds all episode data (sagas, arcs, sections, episodes, links,

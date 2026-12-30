@@ -51,6 +51,20 @@ FILES = ["manifest.json", "catalog/series/opguide.json", "catalog/movie/opguide-
 NOT_IN_CINEMETA = {590}
 # Versions no addon has: use the other one.
 VERSION_OVERRIDES = {"g8": "original", "boatpiece": "original"}
+# Season posters: the One Pace addon has one per arc, so each saga shows its main arc's.
+SAGA_ARCS = {
+    "East Blue Saga": "Romance Dawn",
+    "Alabasta Saga": "Alabasta",
+    "Sky Island Saga": "Skypiea",
+    "Water 7 Saga": "Water Seven",
+    "Thriller Bark Saga": "Thriller Bark",
+    "Summit War Saga": "Marineford",
+    "Fish-Man Island Saga": "Fishman Island",
+    "Dressrosa Saga": "Dressrosa",
+    "Whole Cake Island Saga": "Whole Cake Island",
+    "Wano Country Saga": "Wano",
+    "Final Saga": "Egghead",
+}
 
 
 class AddonError(Exception):
@@ -164,6 +178,8 @@ def build():
         if link.startswith(ANIME + ":") and first and anime_id.get(first[0]) != link:
             raise AddonError(f"{e['title']!r} links to {link}, but anime episode {first[0]} is {anime_id.get(first[0])}")
 
+    arc_posters = {s["name"]: s.get("poster") for s in metas[3].get("seasons") or []}
+
     today = datetime.date.today().isoformat()
     videos, films, seen, left_out = [], [], set(), []
     seasons = []
@@ -208,6 +224,11 @@ def build():
             continue
         if not seasons or seasons[-1]["name"] != saga["title"]:
             seasons.append({"season": len(seasons) + 1, "name": saga["title"]})
+            poster = arc_posters.get(SAGA_ARCS.get(saga["title"]))
+            if poster:
+                seasons[-1]["poster"] = poster
+            else:
+                print(f"::warning::Stremio addon: no poster for {saga['title']}")
             number = 0
         for vid in ids:
             seen.add(vid)

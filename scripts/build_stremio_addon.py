@@ -7,6 +7,8 @@ own: episodes keep the ids of the One Pace addons ("RO_1") and of the original a
 ("tt0388629:10:1"), so the addons you have installed find the streams, and an episode watched
 here is the same episode there.
 
+  * Films and film-like specials are a second list, in watch order: addons only find a film's
+    streams when it is opened as a film. The episode before each one says when to watch it.
   * G-8 and Brook's Struggle use the original episodes: the paced cuts are in no addon.
   * An entry covering several anime episodes ("Z's Ambition (Eps 575-578)") becomes one video each.
   * Alternative versions, unreleased entries and entries no addon has are left out.
@@ -44,7 +46,7 @@ ONE_PACE = "https://onepace.e6ip.com/meta/series/%s.json"
 SERIES = [CINEMETA % ANIME, CINEMETA % "tt11737520", CINEMETA % "tt33992229"] + [
     ONE_PACE % i for i in ("pp_onepacee", "pp_onipace", "pp_KUMA_SHAVED")
 ]
-FILES = ["manifest.json", "catalog/series/opguide.json", f"meta/series/{META_ID}.json"]
+FILES = ["manifest.json", "catalog/series/opguide.json", "catalog/movie/opguide-films.json", f"meta/series/{META_ID}.json"]
 # Anime episodes Cinemeta does not list: 590 is a crossover with Toriko and Dragon Ball Z.
 NOT_IN_CINEMETA = {590}
 # Versions no addon has: use the other one.
@@ -133,7 +135,7 @@ def plain(text):
 def title_of(ep, known):
     label, _, subtitle = re.sub(r"^Episode 0*(\d+) \(S\d+E\d+\)", r"Episode \1", ep["title"]).partition(" - ")
     if ep.get("traktMovie"):
-        return label
+        return f"{label} - {subtitle}" if re.fullmatch(r"TV Special \d+", label) else label
     full = re.sub(r"^Episode 0*(\d+) \(S\d+E\d+\)", r"Episode \1", plain(ep.get("fullTitle")))
     if full and full != ep["title"] and full.strip(". …"):
         subtitle = full.split(" - ", 1)[1] if full.startswith(label + " - ") else full
@@ -163,7 +165,7 @@ def build():
             raise AddonError(f"{e['title']!r} links to {link}, but anime episode {first[0]} is {anime_id.get(first[0])}")
 
     today = datetime.date.today().isoformat()
-    videos, seen, left_out = [], set(), []
+    videos, films, seen, left_out = [], [], set(), []
     seasons = []
     for saga, node, group, ep in main_route(data, default_versions()):
         if group["kind"] == "upcoming" or (ep.get("released") or "") > today:
@@ -177,8 +179,31 @@ def build():
             ids = [anime_id[n] for n in numbers if n in anime_id]
         else:
             ids = [path.rsplit("/", 1)[1]] if path.count("/") >= 1 else []
-        ids = [i for i in ids if i not in seen]
-        if not ids or re.fullmatch(r"tt\d+", ids[0]) and path.startswith("series/"):
+        if path.startswith("series/tt") and path.count("/") == 1:  # a special linked as a show
+            ids = [(ep.get("traktMovie") or {}).get("imdb")]
+        ids = [i for i in ids if i and i not in seen]
+        if ids and re.fullmatch(r"tt\d+", ids[0]):
+            seen.add(ids[0])
+            before = videos[-1]
+            inside = bool(group.get("afterEpisode"))
+            name = title_of(ep, None)
+            before["overview"] += f"\n{'During this episode' if inside else 'Next in the guide'}: {name}, in the guide's film list."
+            text = [f"Watch {'during' if inside else 'after'} \"{before['title']}\"", *map(plain, ep.get("notes") or []), plain(ep.get("description"))]
+            film = {
+                "id": ids[0],
+                "type": "movie",
+                "name": name,
+                "poster": f"https://images.metahub.space/poster/medium/{ids[0]}/img",
+                "background": f"https://images.metahub.space/background/medium/{ids[0]}/img",
+                "description": "\n".join(t for t in text if t),
+            }
+            if ep.get("released"):
+                film["releaseInfo"] = ep["released"][:4]
+            if ep.get("rating"):
+                film["imdbRating"] = str(ep["rating"])
+            films.append(film)
+            continue
+        if not ids:
             left_out.append(ep["title"])
             continue
         if not seasons or seasons[-1]["name"] != saga["title"]:
@@ -209,8 +234,6 @@ def build():
                 "overview": "\n".join(t for t in text if t),
             }
             image = info.get("thumbnail")
-            if not image and re.fullmatch(r"tt\d+", vid):
-                image = f"https://images.metahub.space/background/medium/{vid}/img"
             if image:
                 video["thumbnail"] = image
             if ep.get("rating"):
@@ -229,8 +252,8 @@ def build():
         "posterShape": "poster",
         "background": f"https://images.metahub.space/background/medium/{ANIME}/img",
         "genres": ["Animation", "Action", "Adventure"],
-        "description": "One Piece in the best order: One Pace, the specials, films, Live Action and the "
-        "filler worth watching, saga by saga.",
+        "description": "One Piece in the best order: One Pace, the specials, Live Action and the filler "
+        "worth watching, saga by saga. The films are in their own list.",
     }
     meta = {
         **preview,
@@ -241,20 +264,23 @@ def build():
     }
     manifest = {
         "id": "io.github.ang3lo-azevedo.one-pace-viewing-guide",
-        "version": "1.0.0",
+        "version": "1.1.0",
         "name": "One Pace Viewing Guide",
         "description": "The One Pace viewing guide as one series, in watch order. It has no videos itself: "
         "install a One Pace addon and your usual addons for the streams.",
         "logo": SITE + "/icon-512.png",
-        "types": ["series"],
+        "types": ["series", "movie"],
         "resources": ["catalog", {"name": "meta", "types": ["series"], "idPrefixes": [META_ID]}],
         "idPrefixes": [META_ID],
-        "catalogs": [{"type": "series", "id": "opguide", "name": "One Pace Viewing Guide"}],
+        "catalogs": [
+            {"type": "series", "id": "opguide", "name": "One Pace Viewing Guide"},
+            {"type": "movie", "id": "opguide-films", "name": "One Pace Viewing Guide Films"},
+        ],
     }
     if len(videos) < 500 or len(seasons) != len(data["sagas"]):
         raise AddonError(f"only {len(videos)} episodes in {len(seasons)} seasons")
-    write(dict(zip(FILES, (manifest, {"metas": [preview]}, {"meta": meta}))))
-    print(f"Stremio addon: {len(videos)} episodes in {len(seasons)} seasons; left out: {', '.join(left_out) or 'none'}")
+    write(dict(zip(FILES, (manifest, {"metas": [preview]}, {"metas": films}, {"meta": meta}))))
+    print(f"Stremio addon: {len(videos)} episodes in {len(seasons)} seasons, {len(films)} films; left out: {', '.join(left_out) or 'none'}")
 
 
 def main():

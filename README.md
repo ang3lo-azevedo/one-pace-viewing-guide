@@ -29,7 +29,7 @@ is kept in the browser's `localStorage` and can be exported or imported as JSON.
 ## Stremio and AIOStreams addon
 
 The guide is also an addon: one series, "One Pace Viewing Guide", with a season per saga and
-the main route in watch order. Install it in Stremio or add it to AIOStreams as a custom addon:
+the main route in watch order, plus a list of the films and when to watch each. Install it in Stremio or add it to AIOStreams as a custom addon:
 
 ```
 https://ang3lo-azevedo.github.io/one-pace-viewing-guide/stremio/manifest.json

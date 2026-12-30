@@ -285,7 +285,7 @@ def build():
         raise AddonError(f"only {count} episodes")
     write("trakt.json", {"shows": TRAKT_SHOWS, "videos": trakt})
     # arcPosters: workers deployed before 1.3.0 read it.
-    write("source.json", {"poster": metas[3].get("poster"), "arcPosters": {}, "sagas": sagas})
+    write("source.json", {"poster": "https://raw.githubusercontent.com/ang3lo-azevedo/AIOStreams-config/main/anime-edits/posters/opguide.jpg", "arcPosters": {}, "sagas": sagas})
     print(f"Stremio addon: {count} episodes resolved; left out: {', '.join(left_out) or 'none'}")
 
 

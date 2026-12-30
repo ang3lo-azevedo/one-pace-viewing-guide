@@ -39,8 +39,24 @@ It lists episodes and has no videos itself. For the streams, also install a One 
 whichever addons you use for normal films and series. It follows the default preferences, with
 the original anime episodes for G-8 and Brook's Struggle, since no addon has their paced cuts.
 
-`scripts/build_stremio_addon.py` writes it to `public/stremio/` on every build, from the same
-data as the site, so there is nothing to host or update separately.
+Every build makes it from the same data as the site, so there is nothing to host or update
+separately: `scripts/build_stremio_addon.py` finds each entry's videos, `src/lib/addon.ts` picks
+and orders them, and `scripts/build_addon_files.ts` writes the files to `public/stremio/`.
+
+### Addon with your preferences
+
+`worker/` serves the same addon with the preferences in its link (versions, placement, hidden
+extras, canon only, rating source), read from the site's list, so it needs no updates either and
+stores nothing. To run it on Cloudflare Workers (the free plan is enough):
+
+```bash
+npx wrangler login
+npx wrangler deploy --config worker/wrangler.toml
+```
+
+Then put the address it prints in `addonUrl` in `src/config.ts`. Preferences > Watching shows the
+link to copy once it is set. `scripts/test_addon.ts` checks on every build that the addon lists
+what the page lists, for each preference.
 
 ## Data
 

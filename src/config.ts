@@ -7,6 +7,11 @@ export const config = {
   traktClientId: 'DxVnTswQIdegbiQF8VtVO5PAdGHa8xhZT3_a_m4-518',
   /** The Trakt One Pace show slug, taken from its trakt.tv/shows/<slug> URL. */
   traktShowSlug: 'one-pace',
+  /**
+   * Where worker/ runs, without a slash at the end ("https://one-pace-guide.<you>.workers.dev").
+   * Empty: Preferences does not offer an addon link with your preferences.
+   */
+  addonUrl: '',
 };
 
 export const traktConfigured = (): boolean => config.traktClientId.length > 0;

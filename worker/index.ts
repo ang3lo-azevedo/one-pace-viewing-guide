@@ -1,0 +1,53 @@
+/**
+ * The guide's addon with your preferences: /<preferences>/manifest.json, or /manifest.json for
+ * the defaults. It keeps nothing: the preferences are in the link, and the episodes come from
+ * the site, so it follows every update of the guide. Runs on Cloudflare Workers, or anywhere
+ * that serves a fetch handler. See "Addon with your preferences" in README.md.
+ */
+import { buildAddon, decodeOptions, type AddonSource } from '../src/lib/addon.ts';
+
+const SOURCE = 'https://ang3lo-azevedo.github.io/one-pace-viewing-guide/stremio/source.json';
+const FRESH_MS = 10 * 60 * 1000;
+
+let cached: { at: number; source: AddonSource } | null = null;
+
+async function getSource(): Promise<AddonSource> {
+  if (cached && Date.now() - cached.at < FRESH_MS) return cached.source;
+  try {
+    const r = await fetch(SOURCE, { signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw new Error(`source ${r.status}`);
+    cached = { at: Date.now(), source: (await r.json()) as AddonSource };
+  } catch (e) {
+    // The site is briefly unreachable: an older list beats none.
+    if (!cached) throw e;
+  }
+  return cached!.source;
+}
+
+const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' };
+const json = (body: unknown, status = 200, maxAge = 0) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...headers, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': maxAge ? `public, max-age=${maxAge}` : 'no-store' },
+  });
+
+export default {
+  async fetch(request: Request): Promise<Response> {
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
+    if (request.method !== 'GET' && request.method !== 'HEAD') return json({ error: 'method not allowed' }, 405);
+    let path: string;
+    try {
+      path = decodeURIComponent(new URL(request.url).pathname);
+    } catch {
+      return json({ error: 'bad path' }, 400);
+    }
+    const m = path.match(/^(?:\/([^/]{1,300}))?\/(manifest|(?:catalog|meta)\/.+)\.json$/);
+    if (!m) return json({ error: 'not found' }, 404);
+    try {
+      const body = buildAddon(await getSource(), decodeOptions(m[1] ?? ''))[m[2]];
+      return body ? json(body, 200, 3600) : json({ error: 'not found' }, 404);
+    } catch {
+      return json({ error: 'the guide could not be read, try again later' }, 502);
+    }
+  },
+};

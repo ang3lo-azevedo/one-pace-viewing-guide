@@ -1,0 +1,108 @@
+/**
+ * Checks the addon against the site: for many sets of preferences, src/lib/addon.ts has to list
+ * the same entries in the same order as the page does (lib/filter.ts). Also checks that links
+ * survive a round trip and that the worker answers. Runs on every build:
+ *     node scripts/test_addon.ts
+ */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createServer } from 'vite';
+import { buildAddon, decodeOptions, DEFAULT_OPTIONS, encodeOptions, type AddonOptions, type AddonSource } from '../src/lib/addon.ts';
+import { VERSION_SETS } from '../src/lib/versions.ts';
+
+const source: AddonSource = JSON.parse(readFileSync(new URL('../public/stremio/source.json', import.meta.url), 'utf-8'));
+const entries = new Map(source.sagas.flatMap((s) => s.nodes.flatMap((n) => n.groups.flatMap((g) => g.entries.map((e) => [e.id, e] as const)))));
+
+const cases: Partial<AddonOptions>[] = [{}];
+for (const set of VERSION_SETS)
+  if (set.key !== 'g8' && set.key !== 'boatpiece')
+    for (const o of set.options) if (o.value !== set.default) cases.push({ versions: { [set.key]: o.value } });
+for (const liveAction of ['safe', 'post-enies-lobby-arc', 'thriller-bark-arc', 'dressrosa-arc']) cases.push({ liveAction });
+for (const x of ['liveAction', 'movies', 'specials', 'filler', 'original']) cases.push({ hidden: [x] });
+cases.push(
+  { canonOnly: true },
+  { hideNonCanon: true },
+  { splitFinalSaga: true },
+  { rating: 'trakt', hideNames: true },
+  { canonOnly: true, splitFinalSaga: true, versions: { fishman: 'hybrid', wano: 'paced', egghead: 'kuma', adventures: 'original' } },
+  { hidden: ['movies', 'filler'], liveAction: 'safe', versions: { fishman: 'onepace', strongworld: 'post-war', monsters: 'after', asl: 'skip' } },
+  { hideNonCanon: true, hidden: ['liveAction'], versions: { adventures: 'both', scene491: 'skip', scene954: 'skip' } },
+);
+
+const store = new Map<string, string>();
+const nothing = () => {};
+const media = () => ({ matches: false, addEventListener: nothing, removeEventListener: nothing });
+const page = { classList: { toggle: nothing, add: nothing, remove: nothing }, style: {}, dataset: {}, setAttribute: nothing };
+Object.assign(globalThis, {
+  window: { matchMedia: media, addEventListener: nothing, location: { origin: '', pathname: '', search: '', hash: '' } },
+  matchMedia: media,
+  document: { documentElement: page, querySelector: () => null, addEventListener: nothing },
+  localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: () => {}, removeItem: () => {} },
+});
+const vite = await createServer({ server: { middlewareMode: true, watch: null }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true } });
+try {
+  for (const partial of cases) {
+    const o: AddonOptions = { ...DEFAULT_OPTIONS, ...partial, versions: { ...DEFAULT_OPTIONS.versions, ...partial.versions } };
+    const link = encodeOptions(o);
+    assert.deepEqual(decodeOptions(link), o, `round trip of "${link}"`);
+    assert.match(link, /^[\w.~-]*$/);
+
+    store.set(
+      'op-prefs-v1',
+      JSON.stringify({
+        versions: o.versions,
+        liveActionPlacement: o.liveAction,
+        hiddenExtras: [...o.hidden, 'alternatives'],
+        canonOnly: o.canonOnly,
+        hideNonCanon: o.hideNonCanon,
+        splitFinalSaga: o.splitFinalSaga,
+      }),
+    );
+    vite.moduleGraph.invalidateAll();
+    const { visibleSagas } = await vite.ssrLoadModule('/src/lib/filter.ts');
+    const seen = new Set<string>();
+    const videos: string[] = [];
+    const films: string[] = [];
+    const titles: string[] = [];
+    for (const saga of visibleSagas()) {
+      const before = videos.length;
+      const show = (id: string) => {
+        const e = entries.get(id);
+        for (const v of e?.videos ?? []) if (!seen.has(v.id)) seen.add(v.id), videos.push(v.id);
+        if (e?.film && !seen.has(e.film.id)) seen.add(e.film.id), films.push(e.film.id);
+      };
+      for (const node of saga.nodes) {
+        const ids = new Set(node.groups.flatMap((g: any) => g.episodes.map((e: any) => e.id)));
+        const visit = (g: any) => {
+          for (const e of g.episodes) {
+            show(e.id);
+            for (const c of node.groups) if (c.afterEpisode === e.id) visit(c);
+          }
+        };
+        for (const g of node.groups) if (!g.afterEpisode || !ids.has(g.afterEpisode)) visit(g);
+      }
+      if (videos.length > before) titles.push(saga.title);
+    }
+    const files = buildAddon(source, o) as any;
+    const meta = files['meta/series/opguide'].meta;
+    const name = link || 'the defaults';
+    assert.deepEqual(meta.videos.map((v: any) => v.id), videos, `episodes with ${name}`);
+    assert.deepEqual(files['catalog/movie/opguide-films'].metas.map((f: any) => f.id), films, `films with ${name}`);
+    assert.deepEqual(meta.seasons.map((s: any) => s.name), titles, `seasons with ${name}`);
+    if (o.hideNames) assert.ok(meta.videos.every((v: any) => !v.title.includes(' - ')));
+    if (process.argv.includes('-v')) console.log(`${name}: ${videos.length} episodes, ${films.length} films, ${titles.length} seasons`);
+  }
+} finally {
+  await vite.close();
+}
+
+assert.deepEqual(decodeOptions('nonsense~live.moon~hide.everything~fishman.x~g8.funpace'), DEFAULT_OPTIONS);
+const { default: worker } = await import('../worker/index.ts');
+globalThis.fetch = async () => new Response(JSON.stringify(source));
+const ask = (path: string) => worker.fetch(new Request(`https://x.test${path}`));
+assert.equal(((await (await ask('/manifest.json')).json()) as any).name, 'One Pace Viewing Guide');
+assert.equal(((await (await ask('/hide.movies/catalog/movie/opguide-films.json')).json()) as any).metas.some((f: any) => /Movie/.test(f.name)), false);
+assert.ok(((await (await ask('/canon/meta/series/opguide.json')).json()) as any).meta.videos.length > 400);
+for (const bad of ['/', '/x', '/meta/series/other.json', '/%E0%A4%A']) assert.ok((await ask(bad)).status >= 400, bad);
+console.log(`Addon preferences OK (${cases.length} sets match the site)`);
+process.exit(0);

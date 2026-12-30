@@ -1,3 +1,4 @@
+import AddonLink from './AddonLink';
 import { For, Show, createSignal, type JSX } from 'solid-js';
 import { prefs, setPrefs, setStremioAddon, setVersion, toggleExtra, type Prefs } from '../store/prefs';
 import { prefsSyncState } from '../store/prefsSync';
@@ -170,6 +171,7 @@ export default function Preferences() {
                 ]}
                 hint="Which One Pace addon the Stremio links open. Install the same one in Stremio. Changing it reloads the page."
               />
+              <AddonLink />
               <Choice<boolean>
                 label="Spoiler-safe"
                 value={prefs.spoilerSafe}

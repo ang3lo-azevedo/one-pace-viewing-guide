@@ -5885,7 +5885,10 @@
                   ],
                   "traktRating": 7.7,
                   "traktVotes": 704,
-                  "traktRatingFrom": "anime"
+                  "traktRatingFrom": "anime",
+                  "stremioAddons": {
+                    "e6ip": "pp_onepacee/LO_1.5"
+                  }
                 }
               ]
             },
@@ -27018,7 +27021,7 @@
                   "released": "2022-01-18",
                   "firstReleased": "2020-04-09",
                   "stremioAddons": {
-                    "e6ip": "pp_onepacee/WA_25"
+                    "e6ip": "pp_onepacee/WA_24"
                   },
                   "runtime": 22,
                   "runtimeSource": "onepace",
@@ -32772,7 +32775,7 @@
                   "description": "Short two-episode prequel to Movie 15: Film Red. Watch at its placement in this guide.",
                   "links": {
                     "onepace": null,
-                    "stremio": null,
+                    "stremio": "https://web.stremio.com/#/detail/series/tt0388629/tt0388629%3A21%3A138",
                     "netflix": null,
                     "mega": null,
                     "drive": null,
@@ -34308,7 +34311,10 @@
                   ],
                   "traktRating": 8.5,
                   "traktVotes": 421,
-                  "traktRatingFrom": "anime"
+                  "traktRatingFrom": "anime",
+                  "stremioAddons": {
+                    "e6ip": "pp_onepacee/EH_23"
+                  }
                 }
               ],
               "version": "egghead:onepace"

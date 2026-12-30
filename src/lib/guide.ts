@@ -236,6 +236,12 @@ if (stremioAddon === 'e6ip')
         for (const l of group.info?.links ?? []) l.url = toE6(l.url);
         for (const ep of group.episodes) if (ep.stremioAddons?.e6ip) ep.links.stremio = STREMIO + ep.stremioAddons.e6ip;
       }
+// Episodes onepace.arl.sh does not have (the newest releases) open in the other addon.
+else
+  for (const saga of guide.sagas)
+    for (const node of saga.nodes)
+      for (const group of node.groups)
+        for (const ep of group.episodes) if (ep.stremioAddons?.e6ip) ep.links.stremio ??= STREMIO + ep.stremioAddons.e6ip;
 
 for (const saga of guide.sagas)
   for (const node of saga.nodes)

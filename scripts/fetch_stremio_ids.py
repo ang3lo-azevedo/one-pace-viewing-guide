@@ -12,7 +12,8 @@ episode in the second one:
     links in the section details.
 
 An episode is matched by its arc code and onepace.net number, checked against its title,
-otherwise by title alone. If an addon cannot be reached nothing changes.
+otherwise by title alone. Episodes the first addon lacks open in the second one whichever you
+pick (lib/guide.ts). If an addon cannot be reached nothing changes.
 
 Usage:  python3 -I scripts/fetch_stremio_ids.py
 """
@@ -67,25 +68,35 @@ def main():
         if m and w:
             arc_prefix.setdefault(w.group(1), m.group(1))
 
-    found = 0
-    for g, e in eps:
-        e.pop("stremioAddons", None)
-        title = e.get("fullTitle") or e["title"]
-        hit = None
-        w = re.search(r"/watch#(.+?)-(\d+)$", e["links"].get("onepace") or "")
+    # (episode, its code by arc and number) for One Pace episodes, "loguetown-01.5" included.
+    numbered = []
+    for _, e in eps:
+        w = re.search(r"/watch#(.+?)-(\d+(?:\.\d+)?)$", e["links"].get("onepace") or "")
         if w and w.group(1) in arc_prefix:
-            code = f"{arc_prefix[w.group(1)]}_{int(w.group(2))}"
-            if code in by_code and alike(by_code[code]["title"], title):
-                hit = code
-            else:  # same arc, matched by title; else the number alone (titles translated differently)
-                same = [v for v in e6 if prefix(v["id"]) == arc_prefix[w.group(1)] and alike(v["title"], title)]
-                hit = same[0]["id"] if len(same) == 1 else code if code in by_code and not same else None
-        elif g["kind"] in ("special", "theatre") and (e["links"].get("onepace") or e["links"].get("stremio")):
-            specials = [v for v in e6 if v["id"].startswith("pp_special") and norm(v["title"]) and norm(v["title"]) in norm(title)]
-            hit = specials[0]["id"] if len(specials) == 1 else None
+            number = w.group(2).lstrip("0") or "0"
+            numbered.append((e, arc_prefix[w.group(1)], f"{arc_prefix[w.group(1)]}_{number}"))
+    title_of = lambda e: e.get("fullTitle") or e["title"]
+    # Number and title agree: these ids are taken, so no other episode can match them by title.
+    hits = {e["id"]: code for e, _, code in numbered if code in by_code and alike(by_code[code]["title"], title_of(e))}
+    taken = set(hits.values())
+    for e, arc, code in numbered:
+        if e["id"] in hits:
+            continue
+        # Same arc, matched by title; else the number alone (titles translated differently).
+        same = [v["id"] for v in e6 if prefix(v["id"]) == arc and v["id"] not in taken and alike(v["title"], title_of(e))]
+        hit = same[0] if len(same) == 1 else code if code in by_code and not same else None
         if hit:
-            e["stremioAddons"] = {"e6ip": f"{E6_META}/{hit}"}
-            found += 1
+            hits[e["id"]] = hit
+    for g, e in eps:
+        if e["id"] not in hits and g["kind"] in ("special", "theatre") and (e["links"].get("onepace") or e["links"].get("stremio")):
+            specials = [v for v in e6 if v["id"].startswith("pp_special") and norm(v["title"]) and norm(v["title"]) in norm(title_of(e))]
+            if len(specials) == 1:
+                hits[e["id"]] = specials[0]["id"]
+        if e["id"] in hits:
+            e["stremioAddons"] = {"e6ip": f"{E6_META}/{hits[e['id']]}"}
+        else:
+            e.pop("stremioAddons", None)
+    found = len(hits)
 
     # Season links: arl.sh season -> e6ip season, through the arc codes in each.
     e6_season = {prefix(v["id"]): v["season"] for v in e6 if v.get("season")}

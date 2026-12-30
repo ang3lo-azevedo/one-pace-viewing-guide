@@ -3,6 +3,7 @@ dist/
 *.local
 .DS_Store
 .vite/
+.wrangler/
 # Built by scripts/build_stremio_addon.py
 public/stremio/
 

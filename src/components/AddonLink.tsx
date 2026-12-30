@@ -31,7 +31,7 @@ export default function AddonLink() {
   };
   return (
     <Show when={config.addonUrl}>
-      <div class="mb-4">
+      <div class="border-t border-sea-200/70 py-3 dark:border-sea-800/70">
         <div class="mb-1 text-sm font-semibold text-sea-800 dark:text-sea-100">This guide as an addon</div>
         <div class="flex gap-2">
           <input

@@ -4,7 +4,7 @@ import { config, traktConfigured } from '../config';
 import { flatById, guide, versionChoice } from '../lib/guide';
 import { PACE_WINDOW_DAYS, type Play } from '../lib/pace';
 import type { Episode } from '../types';
-import { applyWatchTimes, onWatchedChange, progress } from './progress';
+import { applyWatchTimes, onWatchedChange, progress, watchedAt } from './progress';
 import { resetPrefsSync, syncPrefs } from './prefsSync';
 
 const KEY = 'op-trakt-v1';
@@ -296,8 +296,8 @@ function getMap(): Promise<MapResult> {
 let lastPullAt = 0;
 
 /** Completed episodes of a Trakt show: "<season>:<episode>" -> last watched time (ms, 0 if unknown). */
-async function completedMap(slug: string): Promise<Map<string, number>> {
-  const r = await traktFetch(`/shows/${slug}/progress/watched?hidden=false&specials=false`);
+async function completedMap(slug: string, specials = false): Promise<Map<string, number>> {
+  const r = await traktFetch(`/shows/${slug}/progress/watched?hidden=false&specials=${specials}`);
   if (r.status === 404) return new Map();
   if (!r.ok) throw new Error(`progress ${r.status}`);
   const prog = await r.json();
@@ -351,6 +351,27 @@ export async function pullFromTrakt(): Promise<void> {
   }
 }
 
+/** Trakt ids (episodes and movies) of this guide that already have a play on Trakt. */
+async function alreadyOnTrakt(map: MapResult): Promise<{ episodes: Set<number>; movies: Set<number> }> {
+  const episodes = new Set<number>();
+  for (const show of new Set([...map.bySeasonEp.keys()].map((k) => k.split(':')[0])))
+    for (const key of (await completedMap(show, true)).keys()) {
+      const t = map.toTrakt.get(map.bySeasonEp.get(`${show}:${key}`) ?? '');
+      if (t != null) episodes.add(t);
+    }
+  if (map.toAnime.size) {
+    const anime = await completedMap(ANIME_SHOW, true);
+    for (const eps of map.toAnime.values()) for (const [s, n, tid] of eps) if (anime.has(`${s}:${n}`)) episodes.add(tid);
+  }
+  const movies = new Set<number>();
+  if (map.toMovie.size) {
+    const r = await traktFetch('/sync/watched/movies');
+    if (!r.ok) throw new Error(`watched movies ${r.status}`);
+    for (const it of await r.json()) if (it.movie?.ids?.trakt) movies.add(it.movie.ids.trakt);
+  }
+  return { episodes, movies };
+}
+
 async function sendHistory(ourIds: string[], watched: boolean, keepalive = false): Promise<number> {
   const map = await getMap();
   const ids = new Set<number>();
@@ -382,13 +403,34 @@ async function sendHistory(ourIds: string[], watched: boolean, keepalive = false
   return ourIds.filter((id) => map.toTrakt.has(id) || map.toAnime.has(id) || map.toMovie.has(id)).length;
 }
 
-/** Push locally-watched episodes to Trakt history. */
+/**
+ * Push locally-watched entries that Trakt does not have yet, with the time you watched them.
+ * Trakt adds a new play for everything it is sent, so what it already has must be left out.
+ */
 export async function pushToTrakt(watchedLocalIds: string[]): Promise<void> {
   if (!isConnected()) return;
   setTrakt('status', 'syncing');
   try {
-    const n = await sendHistory(watchedLocalIds, true);
-    setTrakt({ status: 'idle', lastMessage: n ? `Pushed ${n} episodes to Trakt.` : 'Nothing to push (no mapped watched episodes).' });
+    const map = await getMap();
+    const have = await alreadyOnTrakt(map);
+    const episodes = new Map<number, number>();
+    const movies = new Map<number, number>();
+    for (const id of watchedLocalIds) {
+      const at = watchedAt(id) ?? 0;
+      const t = map.toTrakt.get(id);
+      for (const e of [...(t != null ? [t] : []), ...(map.toAnime.get(id) ?? []).map(([, , tid]) => tid)])
+        if (e && !have.episodes.has(e)) episodes.set(e, at);
+      const m = map.toMovie.get(id);
+      if (m != null && !have.movies.has(m)) movies.set(m, at);
+    }
+    const n = episodes.size + movies.size;
+    if (n) {
+      const list = (items: Map<number, number>) =>
+        [...items].map(([trakt, at]) => ({ ...(at > 0 ? { watched_at: new Date(at).toISOString() } : {}), ids: { trakt } }));
+      const r = await traktFetch('/sync/history', { method: 'POST', body: JSON.stringify({ episodes: list(episodes), movies: list(movies) }) });
+      if (!r.ok) throw new Error(`history ${r.status}`);
+    }
+    setTrakt({ status: 'idle', lastMessage: n ? `Pushed ${n} new to Trakt.` : 'Trakt already has everything you watched.' });
   } catch (e) {
     setTrakt({ status: 'idle', lastMessage: 'Push failed: ' + (e as Error).message });
   }

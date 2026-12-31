@@ -1,8 +1,8 @@
 /**
- * Search for the Anime Edits row of github.com/ang3lo-azevedo/AIOStreams-config: /edits/manifest.json.
- * That row is plain files on GitHub, which can't answer a search, so this reads them and does.
+ * github.com/ang3lo-azevedo/anime-edits-addon, with search: /edits/manifest.json. That addon is plain
+ * files on GitHub Pages, which can't answer a search, so this does, and passes on everything else.
  */
-const EDITS = 'https://raw.githubusercontent.com/ang3lo-azevedo/AIOStreams-config/main/anime-edits';
+const EDITS = 'https://ang3lo-azevedo.github.io/anime-edits-addon';
 const FRESH_MS = 10 * 60 * 1000;
 /** Entries of the row's dropdown that aren't an anime. */
 const NOT_ANIME = ['All', 'Watch guides'];
@@ -12,22 +12,22 @@ export interface Edit {
   meta: { id: string; type: string; name: string; description?: string };
 }
 
-export const manifest = {
-  id: 'io.github.ang3lo-azevedo.anime-edits-search',
-  version: '1.0.0',
-  name: 'Anime Edits Search',
-  description: "Finds the watch guides and fan edits of the Anime Edits row. Needs the edits' own addons for their pages and streams.",
-  types: ['anime'],
-  resources: ['catalog'],
-  catalogs: [{ type: 'anime', id: 'anime_edits_search', name: 'Anime Edits', extra: [{ name: 'search', isRequired: true }] }],
-};
+const SEARCH = { type: 'anime', id: 'anime_edits_search', name: 'Anime Edits', extra: [{ name: 'search', isRequired: true }] };
 
 let cached: { at: number; edits: Edit[] } | null = null;
 
-async function read(path: string) {
+/** null when the addon has no such file */
+async function find(path: string) {
   const r = await fetch(`${EDITS}/${path}`, { signal: AbortSignal.timeout(8000) });
+  if (r.status === 404) return null;
   if (!r.ok) throw new Error(`${path} ${r.status}`);
   return r.json();
+}
+
+async function read(path: string) {
+  const found = await find(path);
+  if (!found) throw new Error(`${path} is missing`);
+  return found;
 }
 
 async function getEdits(): Promise<Edit[]> {
@@ -74,10 +74,18 @@ export function searchEdits(edits: Edit[], query: string) {
 
 /** What /edits/<path> answers; null when there is no such page. `path` is still encoded. */
 export async function edits(path: string) {
-  if (path === 'manifest.json') return manifest;
-  const m = path.match(/^catalog\/anime\/anime_edits_search\/(.+)\.json$/);
+  if (path === 'manifest.json') {
+    const addon = (await read(path)) as { catalogs: object[] };
+    return { ...addon, catalogs: [...addon.catalogs, SEARCH] };
+  }
+  const m = path.match(/^(catalog|meta|stream)\/(\w+)\/([^/]+)(?:\/([^/]+))?\.json$/);
   if (!m) return null;
-  const extra = new URLSearchParams(m[1].replace(/\+/g, '%2B').replace(/%3D/i, '='));
+  const [, resource, type, id, more] = m;
+  if (resource !== 'catalog') return more ? null : find(`${resource}/${type}/${encodeURIComponent(decodeURIComponent(id))}.json`);
+  const extra = new URLSearchParams((more ?? '').replace(/\+/g, '%2B').replace(/%3D/i, '='));
+  // Each row is a single page
   if (Number(extra.get('skip') ?? 0) > 0) return { metas: [] };
-  return { metas: searchEdits(await getEdits(), extra.get('search') ?? '') };
+  if (id === SEARCH.id) return extra.has('search') ? { metas: searchEdits(await getEdits(), extra.get('search')!) } : null;
+  const genre = extra.get('genre');
+  return find(`catalog/${type}/${encodeURIComponent(decodeURIComponent(id))}${genre ? `/genre=${encodeURIComponent(genre)}` : ''}.json`);
 }

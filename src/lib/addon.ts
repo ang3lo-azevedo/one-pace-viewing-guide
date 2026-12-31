@@ -72,11 +72,13 @@ interface SourceNode {
   /** Arcs: the season's number (Trakt's) and picture. G-8 has none: it belongs to Skypiea. */
   season?: number;
   poster?: string;
+  /** Pictures for a version you can pick, as "<set>:<value>". */
+  posters?: Record<string, string>;
   groups: SourceGroup[];
 }
 export interface AddonSource {
   poster: string;
-  sagas: { id: string; title: string; poster?: string; nodes: SourceNode[] }[];
+  sagas: { id: string; title: string; poster?: string; posters?: Record<string, string>; nodes: SourceNode[] }[];
 }
 
 const SITE = 'https://ang3lo-azevedo.github.io/one-pace-viewing-guide';
@@ -145,6 +147,11 @@ function picked(version: string, o: AddonOptions): boolean {
   // The hybrid Fish-Man Island is One Piece Log with another ending (see entriesOf).
   const pick = set === 'fishman' && o.versions[set] === 'hybrid' ? 'log' : o.versions[set];
   return values.split('|').includes(pick);
+}
+
+/** The picture of the version you picked, else the usual one. */
+function posterOf(x: { poster?: string; posters?: Record<string, string> }, o: AddonOptions): string | undefined {
+  return Object.entries(x.posters ?? {}).find(([version]) => picked(version, o))?.[1] ?? x.poster;
 }
 
 function category(group: SourceGroup, canon: boolean): string | null {
@@ -237,7 +244,7 @@ function seasonsOf(source: AddonSource, o: AddonOptions): Season[] {
         // Specials and filler belong to the arc before them; those that open a saga, to its first arc.
         const arc = node.season ? node : season ? undefined : first;
         if (arc && arc.season !== season?.number) {
-          season = { number: arc.season, title: arc.title.replace(/ Arc$/, ''), poster: arc.poster, items: [] };
+          season = { number: arc.season, title: arc.title.replace(/ Arc$/, ''), poster: posterOf(arc, o), items: [] };
           seasons.push(season);
         }
         season?.items.push(...items, ...(moved.get(node.id) ?? []));
@@ -247,14 +254,14 @@ function seasonsOf(source: AddonSource, o: AddonOptions): Season[] {
   }
   sagas.forEach(({ saga, nodes }, i) => {
     const split = o.splitFinalSaga && i === sagas.length - 1;
-    let season: Season = { title: saga.title, poster: saga.poster, items: [] };
+    let season: Season = { title: saga.title, poster: posterOf(saga, o), items: [] };
     const waiting: Item[] = [];
     if (!split) seasons.push(season);
     for (const { node, items } of nodes) {
       const all = [...items, ...(moved.get(node.id) ?? [])];
       if (split && node.type === 'arc') {
         // Specials before the first arc join it (layout.ts).
-        season = { title: node.title.replace(/ Arc$/, ''), poster: node.poster, items: waiting.splice(0) };
+        season = { title: node.title.replace(/ Arc$/, ''), poster: posterOf(node, o), items: waiting.splice(0) };
         seasons.push(season);
       }
       (split && !seasons.includes(season) ? waiting : season.items).push(...all);

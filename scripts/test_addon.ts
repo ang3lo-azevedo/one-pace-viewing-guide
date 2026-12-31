@@ -107,6 +107,29 @@ try {
 }
 
 assert.deepEqual(decodeOptions('nonsense~live.moon~hide.everything~fishman.x~g8.x'), DEFAULT_OPTIONS);
+const posters = (link: string) => {
+  const { seasons } = (buildAddon(source, decodeOptions(link)) as any)['meta/series/opguide'].meta;
+  return (name: string): string => seasons.find((s: any) => s.name === name).poster;
+};
+for (const [link, name, picture] of [
+  ['', 'Return to Sabaody', 'return_to_sabaody_log'],
+  ['', 'Fish-Man Island', 'fish_man_island_log'],
+  ['fishman.hybrid', 'Fish-Man Island', 'fish_man_island_log'],
+  ['fishman.onepace', 'Fish-Man Island', 'poster-s26'],
+  ['fishman.onepace', 'Return to Sabaody', 'poster-s25'],
+  ['sagas', 'Fish-Man Island Saga', 'fish_man_island_log'],
+  ['sagas~fishman.onepace', 'Fish-Man Island Saga', 'poster-s26'],
+  ['', 'The Adventures of the Straw Hats', 'poster-s_STRAW'],
+  ['adventures.both', 'The Adventures of the Straw Hats', 'poster-s_STRAW'],
+  ['adventures.original', 'The Adventures of the Straw Hats', 'straw_hats_original'],
+  ['', 'Wano Country', 'poster-s32'],
+  ['wano.paced', 'Wano Country', 'poster_onig'],
+  ['', 'Egghead', 'poster-s33'],
+  ['egghead.kuma', 'Egghead', 'poster_shaved'],
+  ['sagas~split~egghead.kuma', 'Egghead', 'poster_shaved'],
+])
+  assert.ok(posters(link)(name)?.includes(`/${picture}.`), `poster of ${name} with "${link}": ${posters(link)(name)}`);
+
 const { default: worker } = await import('../worker/index.ts');
 globalThis.fetch = async () => new Response(JSON.stringify(source));
 const ask = (path: string) => worker.fetch(new Request(`https://x.test${path}`));

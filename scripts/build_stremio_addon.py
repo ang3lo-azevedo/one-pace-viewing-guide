@@ -79,6 +79,17 @@ ARC_POSTERS = {
     "The Adventures of the Straw Hats": POSTERS % "STRAW",
     "Elbaph": "https://media.trakt.tv/seasons/518642/medium/poster.webp",
 }
+# The posters of an arc for a version you can pick (src/lib/versions.ts), where that is another
+# release. The saga whose main arc it is gets it too. Made by AIOStreams-config's scripts/edit_posters.py.
+OWN_POSTERS = "https://raw.githubusercontent.com/ang3lo-azevedo/AIOStreams-config/main/anime-edits/posters/seasons/opguide/%s.jpg"
+EDIT_POSTERS = "https://cdn.jsdelivr.net/gh/6ip/onepace-assets-prm@main/public/poster_%s.jpg"
+VERSION_POSTERS = {
+    "Return to Sabaody": {"fishman:log": OWN_POSTERS % "return_to_sabaody_log"},
+    "Fish-Man Island": {"fishman:log": OWN_POSTERS % "fish_man_island_log"},
+    "The Adventures of the Straw Hats": {"adventures:original": OWN_POSTERS % "straw_hats_original"},
+    "Wano Country": {"wano:paced": EDIT_POSTERS % "onig"},
+    "Egghead": {"egghead:kuma": EDIT_POSTERS % "shaved"},
+}
 
 
 # The ids of the Trakt shows the guide uses, for trakt.json.
@@ -245,7 +256,7 @@ def build():
             videos.append(video)
         return {"videos": videos}
 
-    sagas, season = [], 0
+    sagas, season, used = [], 0, set()
     for saga in data["sagas"]:
         nodes = []
         for node in saga["nodes"]:
@@ -280,11 +291,18 @@ def build():
                 if not out["poster"]:
                     print(f"::warning::Stremio addon: no poster for {name}")
                     del out["poster"]
+                if name in VERSION_POSTERS:
+                    out["posters"] = VERSION_POSTERS[name]
+                    used.add(name)
             nodes.append({**out, "groups": groups})
         poster = arc_posters.get(SAGA_ARCS.get(saga["title"]))
         if not poster:
             print(f"::warning::Stremio addon: no poster for {saga['title']}")
-        sagas.append({"id": saga["id"], "title": saga["title"], **({"poster": poster} if poster else {}), "nodes": nodes})
+        main = next((n for n in nodes if n.get("posters") and n.get("poster") == poster), {})
+        posters = {"posters": main["posters"]} if main else {}
+        sagas.append({"id": saga["id"], "title": saga["title"], **({"poster": poster} if poster else {}), **posters, "nodes": nodes})
+    if used != set(VERSION_POSTERS):
+        print(f"::warning::Stremio addon: no arc for the posters of {', '.join(set(VERSION_POSTERS) - used)}")
 
     for vid, found in get(f"{FUN_PACE}/trakt.json")["videos"].items():
         trakt.setdefault(vid, found)

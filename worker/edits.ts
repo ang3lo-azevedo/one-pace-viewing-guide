@@ -49,6 +49,37 @@ async function getEdits(): Promise<Edit[]> {
   return cached!.edits;
 }
 
+interface Stream {
+  url?: string;
+  description?: string;
+}
+
+const limits = new Map<string, { at: number; limited: boolean }>();
+
+/** Google stops a file for everyone, for about a day, when it was downloaded too often: it then sends a page instead. */
+async function isLimited(url: string) {
+  const known = limits.get(url);
+  if (known && Date.now() - known.at < FRESH_MS) return known.limited;
+  try {
+    const r = await fetch(url, { headers: { Range: 'bytes=0-0', 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(4000) });
+    const limited = r.status !== 206 && /quota exceeded/i.test(await r.text());
+    if (limits.size > 2000) limits.clear();
+    limits.set(url, { at: Date.now(), limited });
+    return limited;
+  } catch {
+    return false;
+  }
+}
+
+/** Without the Google Drive files that can't play now; when there is nothing else, they stay and say so. */
+export async function playable(streams: Stream[]) {
+  const limited = await Promise.all(streams.map((s) => (s.url?.startsWith('https://drive.usercontent.google.com/') ? isLimited(s.url) : false)));
+  const left = streams.filter((_, i) => !limited[i]);
+  // Torrents need a debrid service or P2P, so they alone are not enough
+  if (left.some((s) => s.url)) return left;
+  return streams.map((s, i) => (limited[i] ? { ...s, description: `${s.description ?? ''}\n⛔ Over Google's limit now, try again later` } : s));
+}
+
 const words = (text: string) =>
   text
     .normalize('NFD')
@@ -81,7 +112,10 @@ export async function edits(path: string) {
   const m = path.match(/^(catalog|meta|stream)\/(\w+)\/([^/]+)(?:\/([^/]+))?\.json$/);
   if (!m) return null;
   const [, resource, type, id, more] = m;
-  if (resource !== 'catalog') return more ? null : find(`${resource}/${type}/${encodeURIComponent(decodeURIComponent(id))}.json`);
+  if (resource !== 'catalog') {
+    const found = more ? null : await find(`${resource}/${type}/${encodeURIComponent(decodeURIComponent(id))}.json`);
+    return found && resource === 'stream' ? { ...found, streams: await playable(found.streams) } : found;
+  }
   const extra = new URLSearchParams((more ?? '').replace(/\+/g, '%2B').replace(/%3D/i, '='));
   // Each row is a single page
   if (Number(extra.get('skip') ?? 0) > 0) return { metas: [] };

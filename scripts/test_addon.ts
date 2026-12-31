@@ -149,5 +149,14 @@ for (const [query, ids] of Object.entries({
   assert.deepEqual(found.metas.map((x: any) => x.id), ids, `search for "${query}"`);
 }
 for (const bad of ['/edits/', '/edits/x', '/edits/shows/naruto.json', '/edits/meta/series/other.json', '/edits/catalog/anime/anime_edits/genre=Other.json', '/edits/catalog/anime/anime_edits_search.json']) assert.equal((await ask(bad)).status, 404, bad);
+const drive = (id: string) => ({ url: `https://drive.usercontent.google.com/download?id=${id}`, description: id });
+globalThis.fetch = async (url: any) => (/id=over/.test(String(url)) ? new Response('<title>Google Drive - Quota exceeded</title>') : new Response('x', { status: 206 }));
+const { playable } = await import('../worker/edits.ts');
+const pixeldrain = { url: 'https://pixeldrain.net/x', description: 'p' };
+const torrent = { description: 't' };
+assert.deepEqual(await playable([drive('over1'), drive('fine'), pixeldrain]), [drive('fine'), pixeldrain]);
+const only = await playable([drive('over2'), torrent]);
+assert.match(only[0].description!, /limit/);
+assert.deepEqual(only[1], torrent);
 console.log(`Addon preferences OK (${cases.length} sets match the site)`);
 process.exit(0);

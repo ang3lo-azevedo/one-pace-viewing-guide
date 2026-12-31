@@ -48,7 +48,7 @@ export default {
       try {
         const body = await edits(page.slice('/edits/'.length));
         // Apps read the name and icon from the manifest, so changes to it should show soon
-        return body ? json(body, 200, page.endsWith('/manifest.json') ? 60 : 3600) : json({ error: 'not found' }, 404);
+        return body ? json(body, 200, page.endsWith('/manifest.json') ? 60 : page.startsWith('/edits/stream/') ? 300 : 3600) : json({ error: 'not found' }, 404);
       } catch {
         return json({ error: 'the edits could not be read, try again later' }, 502);
       }

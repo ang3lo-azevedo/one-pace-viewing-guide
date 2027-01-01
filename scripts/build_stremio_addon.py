@@ -56,7 +56,8 @@ SERIES = [CINEMETA % ANIME, CINEMETA % "tt11737520", CINEMETA % "tt33992229"] + 
 NOT_IN_CINEMETA = {590}
 # Season posters come from the One Pace addon, which names some arcs differently and has some
 # apart. With a season per saga, each saga shows its main arc's.
-POSTERS = "https://cdn.jsdelivr.net/gh/6ip/onepace-assets-prm@main/public/poster-s/poster-s_%s.jpg"
+# Those of the cover stories were removed from it on 2026-12-31, so they come from the version before.
+POSTERS = "https://cdn.jsdelivr.net/gh/6ip/onepace-assets-prm@b10acc2fdd/public/poster-s/poster-s_%s.jpg"
 SEASON_NAMES = {"G8": "G-8"}
 ARC_NAMES = {"Fish-Man Island": "Fishman Island", "Wano Country": "Wano"}
 SAGA_ARCS = {
@@ -292,7 +293,7 @@ def build():
                 name = re.sub(r" Arc$", "", node["title"])
                 name = SEASON_NAMES.get(name, name)
                 out["title"] = name
-                out["poster"] = arc_posters.get(ARC_NAMES.get(name, name)) or ARC_POSTERS.get(name)
+                out["poster"] = ARC_POSTERS.get(name) or arc_posters.get(ARC_NAMES.get(name, name))
                 if not out["poster"]:
                     print(f"::warning::Stremio addon: no poster for {name}")
                     del out["poster"]

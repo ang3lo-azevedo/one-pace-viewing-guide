@@ -54,11 +54,10 @@ SERIES = [CINEMETA % ANIME, CINEMETA % "tt11737520", CINEMETA % "tt33992229"] + 
 ] + [f"{FUN_PACE}/meta/series/funpace.json"]
 # Anime episodes Cinemeta does not list: 590 is a crossover with Toriko and Dragon Ball Z.
 NOT_IN_CINEMETA = {590}
-# Arcs without a season on Trakt that are part of the one before (G-8 is in Skypiea).
-NO_SEASON = {"g8-arc"}
 # Season posters come from the One Pace addon, which names some arcs differently and has some
 # apart. With a season per saga, each saga shows its main arc's.
 POSTERS = "https://cdn.jsdelivr.net/gh/6ip/onepace-assets-prm@main/public/poster-s/poster-s_%s.jpg"
+SEASON_NAMES = {"G8": "G-8"}
 ARC_NAMES = {"Fish-Man Island": "Fishman Island", "Wano Country": "Wano"}
 SAGA_ARCS = {
     "East Blue Saga": "Romance Dawn",
@@ -77,6 +76,7 @@ ARC_POSTERS = {
     "The Adventures of Buggy's Crew": POSTERS % "BUGGY",
     "Diary of Koby-Meppo": POSTERS % "KOBY",
     "The Adventures of the Straw Hats": POSTERS % "STRAW",
+    "G-8": "https://raw.githubusercontent.com/ang3lo-azevedo/AIOStreams-config/main/anime-edits/posters/seasons/funpace/marine_base_g_8.jpg",
     "Elbaph": "https://media.trakt.tv/seasons/518642/medium/poster.webp",
 }
 # The posters of an arc for a version you can pick (src/lib/versions.ts), where that is another
@@ -86,6 +86,7 @@ EDIT_POSTERS = "https://cdn.jsdelivr.net/gh/6ip/onepace-assets-prm@main/public/p
 VERSION_POSTERS = {
     "Return to Sabaody": {"fishman:log": OWN_POSTERS % "fish_man_island_log"},
     "Fish-Man Island": {"fishman:log": OWN_POSTERS % "fish_man_island_log"},
+    "G-8": {"g8:original": OWN_POSTERS % "g8_original"},
     "The Adventures of the Straw Hats": {"adventures:original": OWN_POSTERS % "straw_hats_original"},
     "Wano Country": {"wano:paced": EDIT_POSTERS % "onig"},
     "Egghead": {"egghead:kuma": EDIT_POSTERS % "shaved"},
@@ -256,7 +257,7 @@ def build():
             videos.append(video)
         return {"videos": videos}
 
-    sagas, season, used = [], 0, set()
+    sagas, season, latest, used = [], 0, 0, set()
     for saga in data["sagas"]:
         nodes = []
         for node in saga["nodes"]:
@@ -280,13 +281,17 @@ def build():
             out = {"id": node["id"], "type": node["type"], "title": node["title"]}
             if node.get("version"):
                 out["version"] = node["version"]
-            if node["type"] == "arc" and node["id"] not in NO_SEASON:
-                # Trakt's number; an arc Trakt does not have yet (Elbaph) comes next.
-                number = (node.get("traktSeason") or {}).get("number") or season + 1
-                if number <= season:
-                    raise AddonError(f"{node['title']} is season {number}, after season {season}")
-                out["season"] = season = number
+            if node["type"] == "arc":
+                # Trakt has no season for G-8 and Elbaph, so each later one is a number further here.
+                out["season"] = season = season + 1
+                number = (node.get("traktSeason") or {}).get("number")
+                if number:
+                    if number != latest + 1:
+                        raise AddonError(f"{node['title']} is season {number} on Trakt, after season {latest}")
+                    out["trakt"] = latest = number
                 name = re.sub(r" Arc$", "", node["title"])
+                name = SEASON_NAMES.get(name, name)
+                out["title"] = name
                 out["poster"] = arc_posters.get(ARC_NAMES.get(name, name)) or ARC_POSTERS.get(name)
                 if not out["poster"]:
                     print(f"::warning::Stremio addon: no poster for {name}")

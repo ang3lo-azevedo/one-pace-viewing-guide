@@ -17,7 +17,7 @@ export interface AddonOptions {
   hidden: string[];
   canonOnly: boolean;
   hideNonCanon: boolean;
-  /** A season per arc, numbered as on Trakt, or per saga. */
+  /** A season per arc, or per saga. */
   seasons: 'arc' | 'saga';
   /** With a season per saga: Egghead and Elbaph apart. */
   splitFinalSaga: boolean;
@@ -69,8 +69,9 @@ interface SourceNode {
   type: string;
   title: string;
   version?: string;
-  /** Arcs: the season's number (Trakt's) and picture. G-8 has none: it belongs to Skypiea. */
+  /** Arcs: the season's number, the one it has on Trakt (G-8 and Elbaph have none there), and picture. */
   season?: number;
+  trakt?: number;
   poster?: string;
   /** Pictures for a version you can pick, as "<set>:<value>". */
   posters?: Record<string, string>;
@@ -225,6 +226,7 @@ function entriesOf(node: SourceNode, o: AddonOptions, move: (arc: string, item: 
 interface Season {
   /** Fixed for arcs, so a season's rating stays with its arc whatever is left out. */
   number?: number;
+  trakt?: number;
   title: string;
   poster?: string;
   items: Item[];
@@ -244,7 +246,7 @@ function seasonsOf(source: AddonSource, o: AddonOptions): Season[] {
         // Specials and filler belong to the arc before them; those that open a saga, to its first arc.
         const arc = node.season ? node : season ? undefined : first;
         if (arc && arc.season !== season?.number) {
-          season = { number: arc.season, title: arc.title.replace(/ Arc$/, ''), poster: posterOf(arc, o), items: [] };
+          season = { number: arc.season, trakt: arc.trakt, title: arc.title.replace(/ Arc$/, ''), poster: posterOf(arc, o), items: [] };
           seasons.push(season);
         }
         season?.items.push(...items, ...(moved.get(node.id) ?? []));
@@ -305,7 +307,7 @@ export function buildAddon(source: AddonSource, o: AddonOptions) {
       for (const v of entry.videos ?? []) {
         if (seen.has(v.id)) continue;
         seen.add(v.id);
-        if (!number) seasons.push({ season: at, name: season.title, ...(season.poster && { poster: season.poster }) });
+        if (!number) seasons.push({ season: at, name: season.title, ...(season.poster && { poster: season.poster }), ...(season.trakt && { trakt: season.trakt }) });
         number++;
         const rating = score(v);
         videos.push({

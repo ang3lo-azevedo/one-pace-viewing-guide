@@ -15,7 +15,10 @@ const entries = new Map(source.sagas.flatMap((s) => s.nodes.flatMap((n) => n.gro
 
 const arcs = new Map(source.sagas.flatMap((s) => s.nodes.flatMap((n) => (n.season ? [[n.season, n.title.replace(/ Arc$/, '')] as const] : []))));
 assert.equal(arcs.get(1), 'Romance Dawn');
-assert.equal(arcs.get(36), 'Egghead');
+assert.deepEqual([16, 17, 18, 37, 38].map((n) => arcs.get(n)), ['Skypiea', 'G-8', 'Long Ring Long Land', 'Egghead', 'Elbaph']);
+// The librarySync helper sends season ratings to Trakt by this number.
+const trakt = new Map(source.sagas.flatMap((s) => s.nodes.flatMap((n) => (n.season ? [[n.season, n.trakt] as const] : []))));
+assert.deepEqual([1, 16, 17, 18, 37, 38].map((n) => trakt.get(n)), [1, 16, undefined, 17, 36, undefined]);
 
 const cases: Partial<AddonOptions>[] = [{}];
 for (const set of VERSION_SETS)
@@ -95,7 +98,7 @@ try {
     assert.deepEqual(files['catalog/movie/opguide-films'].metas.map((f: any) => f.id), films, `films with ${name}`);
     if (o.seasons === 'saga') assert.deepEqual(meta.seasons.map((s: any) => s.name), titles, `seasons with ${name}`);
     else
-      for (const s of meta.seasons) assert.equal(s.name, arcs.get(s.season), `season ${s.season} with ${name}`);
+      for (const s of meta.seasons) assert.deepEqual([s.name, s.trakt], [arcs.get(s.season), trakt.get(s.season)], `season ${s.season} with ${name}`);
     const places = meta.videos.map((v: any) => v.season * 1000 + v.episode);
     assert.deepEqual(places, [...new Set(places)].sort((a: any, b: any) => a - b), `numbering with ${name}`);
     assert.deepEqual([...new Set(meta.videos.map((v: any) => v.season))], meta.seasons.map((s: any) => s.season));
@@ -122,6 +125,8 @@ for (const [link, name, picture] of [
   ['', 'The Adventures of the Straw Hats', 'poster-s_STRAW'],
   ['adventures.both', 'The Adventures of the Straw Hats', 'poster-s_STRAW'],
   ['adventures.original', 'The Adventures of the Straw Hats', 'straw_hats_original'],
+  ['', 'G-8', 'marine_base_g_8'],
+  ['g8.original', 'G-8', 'g8_original'],
   ['', 'Wano Country', 'poster-s32'],
   ['wano.paced', 'Wano Country', 'poster_onig'],
   ['', 'Egghead', 'poster-s33'],

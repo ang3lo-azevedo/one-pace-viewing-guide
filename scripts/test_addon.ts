@@ -112,7 +112,7 @@ const posters = (link: string) => {
   return (name: string): string => seasons.find((s: any) => s.name === name).poster;
 };
 for (const [link, name, picture] of [
-  ['', 'Return to Sabaody', 'return_to_sabaody_log'],
+  ['', 'Return to Sabaody', 'fish_man_island_log'],
   ['', 'Fish-Man Island', 'fish_man_island_log'],
   ['fishman.hybrid', 'Fish-Man Island', 'fish_man_island_log'],
   ['fishman.onepace', 'Fish-Man Island', 'poster-s26'],

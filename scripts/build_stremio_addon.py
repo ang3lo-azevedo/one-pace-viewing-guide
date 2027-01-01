@@ -84,7 +84,7 @@ ARC_POSTERS = {
 OWN_POSTERS = "https://raw.githubusercontent.com/ang3lo-azevedo/AIOStreams-config/main/anime-edits/posters/seasons/opguide/%s.jpg"
 EDIT_POSTERS = "https://cdn.jsdelivr.net/gh/6ip/onepace-assets-prm@main/public/poster_%s.jpg"
 VERSION_POSTERS = {
-    "Return to Sabaody": {"fishman:log": OWN_POSTERS % "return_to_sabaody_log"},
+    "Return to Sabaody": {"fishman:log": OWN_POSTERS % "fish_man_island_log"},
     "Fish-Man Island": {"fishman:log": OWN_POSTERS % "fish_man_island_log"},
     "The Adventures of the Straw Hats": {"adventures:original": OWN_POSTERS % "straw_hats_original"},
     "Wano Country": {"wano:paced": EDIT_POSTERS % "onig"},

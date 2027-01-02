@@ -159,6 +159,16 @@ const torrent2 = { infoHash: 'cd', ...file('[x] One Piece Movie 12 (2012).mkv') 
 globalThis.fetch = async (url: any) =>
   new Response(JSON.stringify(/source\.json$/.test(String(url)) ? source : { streams: /torrentio/.test(String(url)) ? [torrent1, { url: 'x' }] : [{ ...torrent1, infoHash: 'ab', fileIdx: 2 }, torrent2, { infoHash: 'ef', ...file('One Piece Movie 11.mkv') }] }));
 assert.deepEqual(await (await ask('/fishman.hybrid/stream/series/opfilm_tt2375379.json')).json(), { streams: [{ ...torrent1, infoHash: 'ab', fileIdx: 2 }, torrent2] });
+// One Pace's torrents: a file in a pack by its real name, or not at all
+const pack = 'cdab4a928dbbff643bbe5531f216eb36a60c85af';
+const given = (infoHash: string, fileIdx?: number, videoSize?: number) => ({ infoHash, ...(fileIdx !== undefined && { fileIdx }), behaviorHints: { filename: 'tidy.mkv', videoSize } });
+globalThis.fetch = async (url: any) =>
+  new Response(JSON.stringify(/torrentinfo/.test(String(url)) ? { data: /hash=new/.test(String(url)) ? { files: [{ name: 'a/b.mkv', size: 5 }, { name: 'a/c.mkv', size: 6 }] } : null } : { streams: [given(pack, 0), given('one'), given('new', 1, 6), given('gone', 1, 6), { externalUrl: 'x' }] }));
+assert.deepEqual(
+  ((await (await ask('/onepace/stream/series/RO_1.json')).json()) as any).streams.map((s: any) => s.behaviorHints.filename),
+  ['[One Pace][1] Romance Dawn 01 [1080p][E5F09F49].mkv', 'tidy.mkv', 'c.mkv'],
+);
+assert.equal((await ask('/onepace/stream/series/tt1%3A1.json')).status, 404);
 for (const bad of ['/stream/series/opfilm_tt0111161.json', '/stream/movie/tt2375379.json', '/', '/x', '/meta/series/other.json', '/%E0%A4%A']) assert.ok((await ask(bad)).status >= 400, bad);
 
 const rows: Record<string, [string, string, string][]> = {

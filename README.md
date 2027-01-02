@@ -50,7 +50,8 @@ and orders them, and `scripts/build_addon_files.ts` writes the files to `public/
 extras, canon only, a season per arc or per saga, rating source), read from the site's list, so it needs no updates either and
 stores nothing. There the films are seasons too: an addon asked for an episode does not find a film,
 so `worker/films.ts` gives their torrents, from public torrent addons. Those play with P2P, or with a
-debrid service through an addon wrapper such as StremThru's. To run it on Cloudflare Workers (the free plan is enough):
+debrid service through an addon wrapper such as StremThru's. `/onepace/manifest.json` has the One Pace
+addon's torrents for such a wrapper, with the real file names it needs (`worker/onepace.ts`). To run it on Cloudflare Workers (the free plan is enough):
 
 ```bash
 npx wrangler login

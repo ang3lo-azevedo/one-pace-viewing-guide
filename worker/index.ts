@@ -3,11 +3,12 @@
  * the defaults. It keeps nothing: the preferences are in the link, and the episodes come from
  * the site, so it follows every update of the guide. Runs on Cloudflare Workers, or anywhere
  * that serves a fetch handler. See "Addon with your preferences" in README.md.
- * /edits/ is another addon, see edits.ts.
+ * /edits/ and /onepace/ are other addons, see edits.ts and onepace.ts.
  */
 import { buildAddon, decodeOptions, FILM, filmsOf, type AddonSource } from '../src/lib/addon.ts';
 import { edits } from './edits.ts';
 import { filmStreams } from './films.ts';
+import { MANIFEST, onePaceStreams } from './onepace.ts';
 
 const SOURCE = 'https://ang3lo-azevedo.github.io/one-pace-viewing-guide/stremio/source.json';
 const FRESH_MS = 10 * 60 * 1000;
@@ -53,6 +54,15 @@ export default {
       } catch {
         return json({ error: 'the edits could not be read, try again later' }, 502);
       }
+    if (page === '/onepace/manifest.json') return json(MANIFEST, 200, 3600);
+    const episode = path.match(/^\/onepace\/stream\/series\/([A-Za-z]\w{1,40})\.json$/)?.[1];
+    if (episode)
+      try {
+        return json({ streams: await onePaceStreams(episode) }, 200, 1800);
+      } catch {
+        return json({ error: 'the One Pace addon could not be read, try again later' }, 502);
+      }
+    if (path.startsWith('/onepace/')) return json({ error: 'not found' }, 404);
     const m = path.match(/^(?:\/([^/]{1,300}))?\/(manifest|(?:catalog|meta|stream)\/.+)\.json$/);
     if (!m) return json({ error: 'not found' }, 404);
     try {

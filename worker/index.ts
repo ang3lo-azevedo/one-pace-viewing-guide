@@ -5,8 +5,9 @@
  * that serves a fetch handler. See "Addon with your preferences" in README.md.
  * /edits/ is another addon, see edits.ts.
  */
-import { buildAddon, decodeOptions, type AddonSource } from '../src/lib/addon.ts';
+import { buildAddon, decodeOptions, FILM, filmsOf, type AddonSource } from '../src/lib/addon.ts';
 import { edits } from './edits.ts';
+import { filmStreams } from './films.ts';
 
 const SOURCE = 'https://ang3lo-azevedo.github.io/one-pace-viewing-guide/stremio/source.json';
 const FRESH_MS = 10 * 60 * 1000;
@@ -52,10 +53,15 @@ export default {
       } catch {
         return json({ error: 'the edits could not be read, try again later' }, 502);
       }
-    const m = path.match(/^(?:\/([^/]{1,300}))?\/(manifest|(?:catalog|meta)\/.+)\.json$/);
+    const m = path.match(/^(?:\/([^/]{1,300}))?\/(manifest|(?:catalog|meta|stream)\/.+)\.json$/);
     if (!m) return json({ error: 'not found' }, 404);
     try {
-      const body = buildAddon(await getSource(), decodeOptions(m[1] ?? ''))[m[2]];
+      const source = await getSource();
+      if (m[2].startsWith('stream/')) {
+        const film = m[2].split(`stream/series/${FILM}`)[1];
+        return film && filmsOf(source).has(film) ? json({ streams: await filmStreams(film) }, 200, 1800) : json({ error: 'not found' }, 404);
+      }
+      const body = buildAddon(source, decodeOptions(m[1] ?? ''), true)[m[2]];
       return body ? json(body, 200, 3600) : json({ error: 'not found' }, 404);
     } catch {
       return json({ error: 'the guide could not be read, try again later' }, 502);

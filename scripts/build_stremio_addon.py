@@ -93,6 +93,23 @@ VERSION_POSTERS = {
     "Egghead": {"egghead:kuma": EDIT_POSTERS % "shaved"},
 }
 
+# The specials and filler outside the arcs, by their id in the guide. Films have their own poster.
+METAHUB = "https://images.metahub.space/%s/medium/%s/img"
+EXTRA_POSTERS = {
+    "filler-post-alabasta-crew": OWN_POSTERS % "post_alabasta",
+    "Straw Hat Theatre": OWN_POSTERS % "straw_hat_theatre",
+    "Wapol's Omnivorous Hurrah": OWN_POSTERS % "wapols_hurrah",
+    "filler-episode-384-boat-piece": "https://raw.githubusercontent.com/ang3lo-azevedo/AIOStreams-config/main/anime-edits/posters/seasons/funpace/brooks_struggle.jpg",
+    "special-strong-world-episode-0": OWN_POSTERS % "strong_world_episode_0",
+    "special-strong-world-episode-0-alternative": OWN_POSTERS % "strong_world_episode_0",
+    "special-fan-letter": POSTERS % "Fan_Letter",
+    "filler-z-s-ambition": OWN_POSTERS % "zs_ambition",
+    "special-romance-dawn-v2": OWN_POSTERS % "romance_dawn_v2",
+    "special-uta-s-past": OWN_POSTERS % "utas_past",
+}
+EXTRA_VERSION_POSTERS = {"filler-episode-384-boat-piece": {"boatpiece:original": OWN_POSTERS % "brooks_struggle_original"}}
+# Films among the episodes: an id of their own, as addons look for an episode under a film's. See worker/films.ts.
+FILM = "opfilm_"
 
 # The ids of the Trakt shows the guide uses, for trakt.json.
 TRAKT_SHOWS = {
@@ -147,6 +164,12 @@ def anime_numbers(text):
         if m:
             out += range(int(m[1]), int(m[2] or m[1]) + 1)
     return out
+
+
+def season_name(title):
+    """"Special: Uta's Past" -> "Uta's Past", "One Piece Movie 12: Film Z" -> "Movie 12: Film Z"."""
+    title = re.sub(r"^(?:(?:One Pace )?Special|Filler|TV Special \d+): ", "", title)
+    return re.sub(r"^One Piece (?=Movie \d)", "", re.sub(r" \((?!Episode)[^()]*\)$", "", title))
 
 
 def plain(text):
@@ -222,6 +245,10 @@ def build():
             film = {"id": ids[0], "name": title_of(ep, None), "notes": notes, "text": plain(ep.get("description")), **ratings}
             if ep.get("released"):
                 film["year"] = ep["released"][:4]
+                film["released"] = ep["released"]
+            if ep.get("runtime"):
+                film["runtime"] = ep["runtime"]
+            trakt[FILM + ids[0]] = ids[0]
             return {"film": film}
         for vid, found in on_trakt(ep, ids, numbers).items():
             if trakt.setdefault(vid, found) != found:
@@ -282,9 +309,22 @@ def build():
             out = {"id": node["id"], "type": node["type"], "title": node["title"]}
             if node.get("version"):
                 out["version"] = node["version"]
-            if node["type"] == "arc":
-                # Trakt has no season for G-8 and Elbaph, so each later one is a number further here.
+            # What the site has apart from the arcs is a season too, so the numbers are not Trakt's. One you
+            # did not pick or no addon has yet keeps its number, so that the others stay the same.
+            if node["type"] != "upcoming":
                 out["season"] = season = season + 1
+            if node["type"] not in ("arc", "upcoming"):
+                name = out["title"] = season_name(node["title"])
+                film = next((e["film"]["id"] for g in groups for e in g["entries"] if e.get("film")), None)
+                found = any(e.get("videos") for g in groups for e in g["entries"])
+                out["poster"] = METAHUB % ("poster", film) if film else EXTRA_POSTERS.get(node["id"]) or EXTRA_POSTERS.get(name)
+                if not out["poster"]:
+                    if found:
+                        print(f"::warning::Stremio addon: no poster for {name}")
+                    del out["poster"]
+                if node["id"] in EXTRA_VERSION_POSTERS:
+                    out["posters"] = EXTRA_VERSION_POSTERS[node["id"]]
+            if node["type"] == "arc":
                 number = (node.get("traktSeason") or {}).get("number")
                 if number:
                     if number != latest + 1:

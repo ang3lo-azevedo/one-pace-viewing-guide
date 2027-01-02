@@ -48,6 +48,8 @@ interface SourceFilm {
   rating?: number;
   trakt?: number;
   year?: string;
+  released?: string;
+  runtime?: number;
 }
 interface SourceEntry {
   id: string;
@@ -69,7 +71,7 @@ interface SourceNode {
   type: string;
   title: string;
   version?: string;
-  /** Arcs: the season's number, the one it has on Trakt (G-8 and Elbaph have none there), and picture. */
+  /** The season's number (arcs, and what is apart from them), the one an arc has on Trakt, and picture. */
   season?: number;
   trakt?: number;
   poster?: string;
@@ -85,6 +87,8 @@ export interface AddonSource {
 const SITE = 'https://ang3lo-azevedo.github.io/one-pace-viewing-guide';
 export const META_ID = 'opguide';
 const FILMS_ID = 'opguide-films';
+/** A film among the episodes, before its IMDb id. */
+export const FILM = 'opfilm_';
 
 const HIDEABLE = ['liveAction', 'movies', 'specials', 'filler', 'original'];
 const LIVE_ACTION = ['arc', 'safe', 'post-enies-lobby-arc', 'thriller-bark-arc', 'dressrosa-arc'];
@@ -240,17 +244,16 @@ function seasonsOf(source: AddonSource, o: AddonOptions): Season[] {
   const seasons: Season[] = [];
   if (o.seasons === 'arc') {
     for (const { nodes } of sagas) {
-      const first = nodes.find(({ node }) => node.season)?.node;
-      let season: Season | undefined;
-      for (const { node, items } of nodes) {
-        // Specials and filler belong to the arc before them; those that open a saga, to its first arc.
-        const arc = node.season ? node : season ? undefined : first;
-        if (arc && arc.season !== season?.number) {
-          season = { number: arc.season, trakt: arc.trakt, title: arc.title.replace(/ Arc$/, ''), poster: posterOf(arc, o), items: [] };
-          seasons.push(season);
-        }
-        season?.items.push(...items, ...(moved.get(node.id) ?? []));
-      }
+      // As on the site: specials, films and filler outside the arcs are apart.
+      for (const { node, items } of nodes)
+        if (node.season)
+          seasons.push({
+            number: node.season,
+            trakt: node.trakt,
+            title: node.title.replace(/ Arc$/, ''),
+            poster: posterOf(node, o),
+            items: [...items, ...(moved.get(node.id) ?? [])],
+          });
     }
     return seasons;
   }
@@ -274,7 +277,12 @@ function seasonsOf(source: AddonSource, o: AddonOptions): Season[] {
 
 // ---- the addon's answers -----------------------------------------------------------
 
-export function buildAddon(source: AddonSource, o: AddonOptions) {
+/** The films the guide has, by IMDb id. */
+export const filmsOf = (source: AddonSource) =>
+  new Set(source.sagas.flatMap((s) => s.nodes.flatMap((n) => n.groups.flatMap((g) => g.entries.flatMap((e) => (e.film ? [e.film.id] : []))))));
+
+/** `asEpisodes`: the films also among the episodes, for where something finds their streams (worker/films.ts). */
+export function buildAddon(source: AddonSource, o: AddonOptions, asEpisodes = false) {
   const videos: Record<string, unknown>[] = [];
   const films: Record<string, unknown>[] = [];
   const seasons: Record<string, unknown>[] = [];
@@ -285,13 +293,16 @@ export function buildAddon(source: AddonSource, o: AddonOptions) {
   for (const season of seasonsOf(source, o)) {
     let number = 0;
     const at = season.number ?? seasons.length + 1;
+    const start = () => {
+      if (!number) seasons.push({ season: at, name: season.title, ...(season.poster && { poster: season.poster }), ...(season.trakt && { trakt: season.trakt }) });
+    };
     for (const { entry, inside, noPause } of season.items) {
       const film = entry.film;
       if (film && !seen.has(film.id)) {
         seen.add(film.id);
         const before = videos[videos.length - 1];
         const notes = inside ? film.notes : film.notes.filter((n) => !/skip the last minute/i.test(n));
-        if (before) before.overview += `\n${inside ? 'During this episode' : 'Next in the guide'}: ${film.name}, in the guide's film list.`;
+        if (before && !asEpisodes) before.overview += `\n${inside ? 'During this episode' : 'Next in the guide'}: ${film.name}, in the guide's film list.`;
         const rating = score(film);
         films.push({
           id: film.id,
@@ -303,11 +314,25 @@ export function buildAddon(source: AddonSource, o: AddonOptions) {
           ...(film.year && { releaseInfo: film.year }),
           ...(rating && { imdbRating: rating.toFixed(1) }),
         });
+        if (asEpisodes) {
+          start();
+          videos.push({
+            id: FILM + film.id,
+            title: film.name,
+            season: at,
+            episode: ++number,
+            released: `${film.released ?? '2000-01-01'}T00:00:00.000Z`,
+            overview: lines('Film', ...notes, o.hideNames ? '' : film.text),
+            thumbnail: `https://images.metahub.space/background/medium/${film.id}/img`,
+            ...(rating && { rating }),
+            ...(film.runtime && { runtime: `${film.runtime} min` }),
+          });
+        }
       }
       for (const v of entry.videos ?? []) {
         if (seen.has(v.id)) continue;
         seen.add(v.id);
-        if (!number) seasons.push({ season: at, name: season.title, ...(season.poster && { poster: season.poster }), ...(season.trakt && { trakt: season.trakt }) });
+        start();
         number++;
         const rating = score(v);
         videos.push({
@@ -335,19 +360,19 @@ export function buildAddon(source: AddonSource, o: AddonOptions) {
     background: 'https://images.metahub.space/background/medium/tt0388629/img',
     genres: ['Animation', 'Action', 'Adventure'],
     description:
-      'One Piece in the best order: One Pace, the specials, Live Action and the filler worth watching, arc by arc. The films are in their own list.',
+      `One Piece in the best order: One Pace, the specials, Live Action and the filler worth watching, arc by arc. The films are ${asEpisodes ? 'seasons too, and ' : ''}in their own list.`,
   };
   return {
     manifest: {
       id: 'io.github.ang3lo-azevedo.one-pace-viewing-guide',
-      version: '1.4.0',
+      version: '1.5.0',
       name: 'One Pace Viewing Guide',
       description:
-        'The One Pace viewing guide as one series, in watch order. It has no videos itself: install a One Pace addon and your usual addons for the streams.',
+        `The One Pace viewing guide as one series, in watch order. It has no videos itself${asEpisodes ? ', only torrents for the films' : ''}: install a One Pace addon and your usual addons for the streams.`,
       logo: `${SITE}/icon-512.png`,
       types: ['series', 'movie'],
-      resources: ['catalog', { name: 'meta', types: ['series'], idPrefixes: [META_ID] }],
-      idPrefixes: [META_ID],
+      resources: ['catalog', { name: 'meta', types: ['series'], idPrefixes: [META_ID] }, ...(asEpisodes ? [{ name: 'stream', types: ['series'], idPrefixes: [FILM] }] : [])],
+      idPrefixes: asEpisodes ? [META_ID, FILM] : [META_ID],
       catalogs: [
         { type: 'series', id: META_ID, name: 'One Pace Viewing Guide' },
         { type: 'movie', id: FILMS_ID, name: 'One Pace Viewing Guide Films' },

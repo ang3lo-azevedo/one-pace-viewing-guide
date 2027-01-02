@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'vite';
-import { buildAddon, decodeOptions, DEFAULT_OPTIONS, encodeOptions, type AddonOptions, type AddonSource } from '../src/lib/addon.ts';
+import { buildAddon, decodeOptions, DEFAULT_OPTIONS, encodeOptions, FILM, type AddonOptions, type AddonSource } from '../src/lib/addon.ts';
 import { VERSION_SETS } from '../src/lib/versions.ts';
 
 const source: AddonSource = JSON.parse(readFileSync(new URL('../public/stremio/source.json', import.meta.url), 'utf-8'));
@@ -15,10 +15,14 @@ const entries = new Map(source.sagas.flatMap((s) => s.nodes.flatMap((n) => n.gro
 
 const arcs = new Map(source.sagas.flatMap((s) => s.nodes.flatMap((n) => (n.season ? [[n.season, n.title.replace(/ Arc$/, '')] as const] : []))));
 assert.equal(arcs.get(1), 'Romance Dawn');
-assert.deepEqual([16, 17, 18, 37, 38].map((n) => arcs.get(n)), ['Skypiea', 'G-8', 'Long Ring Long Land', 'Egghead', 'Elbaph']);
+assert.deepEqual([...arcs.keys()], [...arcs.keys()].map((_, i) => i + 1));
+// What the site has apart from the arcs is a season too.
+for (const s of source.sagas) for (const n of s.nodes) assert.equal(!!n.season, n.type !== 'upcoming', n.title);
+const numberOf = (name: string) => [...arcs].find(([, title]) => title === name)![0];
 // The librarySync helper sends season ratings to Trakt by this number.
 const trakt = new Map(source.sagas.flatMap((s) => s.nodes.flatMap((n) => (n.season ? [[n.season, n.trakt] as const] : []))));
-assert.deepEqual([1, 16, 17, 18, 37, 38].map((n) => trakt.get(n)), [1, 16, undefined, 17, 36, undefined]);
+assert.deepEqual(['Romance Dawn', 'Skypiea', 'G-8', 'Movie 12: Film Z', 'Long Ring Long Land', 'Egghead', 'Elbaph'].map((n) => trakt.get(numberOf(n))), [1, 16, undefined, undefined, 17, 36, undefined]);
+assert.deepEqual([...trakt.values()].filter(Boolean), [...Array(36)].map((_, i) => i + 1));
 
 const cases: Partial<AddonOptions>[] = [{}];
 for (const set of VERSION_SETS)
@@ -71,13 +75,14 @@ try {
     const seen = new Set<string>();
     const videos: string[] = [];
     const films: string[] = [];
+    const both: string[] = [];
     const titles: string[] = [];
     for (const saga of visibleSagas()) {
       const before = videos.length;
       const show = (id: string) => {
         const e = entries.get(id);
-        for (const v of e?.videos ?? []) if (!seen.has(v.id)) seen.add(v.id), videos.push(v.id);
-        if (e?.film && !seen.has(e.film.id)) seen.add(e.film.id), films.push(e.film.id);
+        for (const v of e?.videos ?? []) if (!seen.has(v.id)) seen.add(v.id), videos.push(v.id), both.push(v.id);
+        if (e?.film && !seen.has(e.film.id)) seen.add(e.film.id), films.push(e.film.id), both.push(FILM + e.film.id);
       };
       for (const node of saga.nodes) {
         const ids = new Set(node.groups.flatMap((g: any) => g.episodes.map((e: any) => e.id)));
@@ -102,6 +107,13 @@ try {
     const places = meta.videos.map((v: any) => v.season * 1000 + v.episode);
     assert.deepEqual(places, [...new Set(places)].sort((a: any, b: any) => a - b), `numbering with ${name}`);
     assert.deepEqual([...new Set(meta.videos.map((v: any) => v.season))], meta.seasons.map((s: any) => s.season));
+    // The worker's, with the films among the episodes
+    const all = (buildAddon(source, o, true) as any)['meta/series/opguide'].meta;
+    assert.deepEqual(all.videos.map((v: any) => v.id), both, `episodes and films with ${name}`);
+    assert.deepEqual([...new Set(all.videos.map((v: any) => v.season))], all.seasons.map((s: any) => s.season));
+    if (o.seasons === 'arc')
+      for (const s of meta.seasons) assert.ok(all.seasons.some((x: any) => x.season === s.season && x.name === s.name), `${s.name} keeps its number`);
+    if (!link) assert.ok(all.seasons.every((s: any) => s.poster), all.seasons.filter((s: any) => !s.poster).map((s: any) => s.name).join());
     if (o.hideNames) assert.ok(meta.videos.every((v: any) => !v.title.includes(' - ')));
     if (process.argv.includes('-v')) console.log(`${name}: ${videos.length} episodes, ${films.length} films, ${titles.length} seasons`);
   }
@@ -141,7 +153,13 @@ const ask = (path: string) => worker.fetch(new Request(`https://x.test${path}`))
 assert.equal(((await (await ask('/manifest.json')).json()) as any).name, 'One Pace Viewing Guide');
 assert.equal(((await (await ask('/hide.movies/catalog/movie/opguide-films.json')).json()) as any).metas.some((f: any) => /Movie/.test(f.name)), false);
 assert.ok(((await (await ask('/canon/meta/series/opguide.json')).json()) as any).meta.videos.length > 400);
-for (const bad of ['/', '/x', '/meta/series/other.json', '/%E0%A4%A']) assert.ok((await ask(bad)).status >= 400, bad);
+const file = (filename: string) => ({ behaviorHints: { filename } });
+const torrent1 = { infoHash: 'AB', fileIdx: 1, ...file('One Piece Film Z.mkv') };
+const torrent2 = { infoHash: 'cd', ...file('[x] One Piece Movie 12 (2012).mkv') };
+globalThis.fetch = async (url: any) =>
+  new Response(JSON.stringify(/source\.json$/.test(String(url)) ? source : { streams: /torrentio/.test(String(url)) ? [torrent1, { url: 'x' }] : [{ ...torrent1, infoHash: 'ab', fileIdx: 2 }, torrent2, { infoHash: 'ef', ...file('One Piece Movie 11.mkv') }] }));
+assert.deepEqual(await (await ask('/fishman.hybrid/stream/series/opfilm_tt2375379.json')).json(), { streams: [{ ...torrent1, infoHash: 'ab', fileIdx: 2 }, torrent2] });
+for (const bad of ['/stream/series/opfilm_tt0111161.json', '/stream/movie/tt2375379.json', '/', '/x', '/meta/series/other.json', '/%E0%A4%A']) assert.ok((await ask(bad)).status >= 400, bad);
 
 const rows: Record<string, [string, string, string][]> = {
   'One Piece': [['opguide', 'One Pace Viewing Guide', 'One Pace and the specials.'], ['funpace', 'Fun Pace', "One Piece's filler arcs."]],

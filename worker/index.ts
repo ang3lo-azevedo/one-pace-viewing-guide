@@ -3,10 +3,10 @@
  * the defaults. It keeps nothing: the preferences are in the link, and the episodes come from
  * the site, so it follows every update of the guide. Runs on Cloudflare Workers, or anywhere
  * that serves a fetch handler. See "Addon with your preferences" in README.md.
- * /edits/ and /onepace/ are other addons, see edits.ts and onepace.ts.
+ * /edits/, /onepace/ and /torrents/ are other addons, see edits.ts and onepace.ts.
  */
 import { buildAddon, decodeOptions, FILM, filmsOf, type AddonSource } from '../src/lib/addon.ts';
-import { edits } from './edits.ts';
+import { edits, editTorrents, editTorrentStreams } from './edits.ts';
 import { filmStreams } from './films.ts';
 import { MANIFEST, onePaceStreams } from './onepace.ts';
 
@@ -63,6 +63,22 @@ export default {
         return json({ error: 'the One Pace addon could not be read, try again later' }, 502);
       }
     if (path.startsWith('/onepace/')) return json({ error: 'not found' }, 404);
+    // For P2P without a debrid service: the torrents of the edits and of the guide's films
+    if (page === '/torrents/manifest.json' || page.startsWith('/torrents/stream/series/'))
+      try {
+        if (page === '/torrents/manifest.json') {
+          const resources = [{ name: 'stream', types: ['series'], idPrefixes: [FILM, ...(await editTorrents()).idPrefixes] }];
+          const about = { name: 'Anime Edits P2P', description: "Torrents of the anime edits and of the One Pace guide's films." };
+          return json({ id: 'io.github.ang3lo-azevedo.anime-edits-p2p', version: '1.0.0', ...about, types: ['series'], resources, catalogs: [] }, 200, 3600);
+        }
+        const id = path.match(/^\/torrents\/stream\/series\/([^/]+)\.json$/)?.[1] ?? '';
+        const film = id.startsWith(FILM) ? id.slice(FILM.length) : '';
+        if (film && !filmsOf(await getSource()).has(film)) return json({ streams: [] }, 200, 300);
+        return json({ streams: film ? await filmStreams(film) : await editTorrentStreams(id) }, 200, 1800);
+      } catch {
+        return json({ error: 'the torrents could not be read, try again later' }, 502);
+      }
+    if (path.startsWith('/torrents/')) return json({ error: 'not found' }, 404);
     const m = path.match(/^(?:\/([^/]{1,300}))?\/(manifest|(?:catalog|meta|stream)\/.+)\.json$/);
     if (!m) return json({ error: 'not found' }, 404);
     try {

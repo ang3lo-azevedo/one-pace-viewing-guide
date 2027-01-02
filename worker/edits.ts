@@ -103,6 +103,13 @@ export function searchEdits(edits: Edit[], query: string) {
     .map((e) => e.meta);
 }
 
+/** The edits' torrents, which their own addon leaves out for those without P2P or a debrid wrapper. */
+export const editTorrents = async () => (await read('torrents/manifest.json')) as { idPrefixes: string[] };
+export async function editTorrentStreams(id: string): Promise<object[]> {
+  const found = (await find(`torrents/stream/series/${encodeURIComponent(id)}.json`)) as { streams?: object[] } | null;
+  return found?.streams ?? [];
+}
+
 /** What /edits/<path> answers; null when there is no such page. `path` is still encoded. */
 export async function edits(path: string) {
   if (path === 'manifest.json') {

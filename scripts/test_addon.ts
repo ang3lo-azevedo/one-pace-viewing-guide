@@ -159,6 +159,17 @@ const torrent2 = { infoHash: 'cd', ...file('[x] One Piece Movie 12 (2012).mkv') 
 globalThis.fetch = async (url: any) =>
   new Response(JSON.stringify(/source\.json$/.test(String(url)) ? source : { streams: /torrentio/.test(String(url)) ? [torrent1, { url: 'x' }] : [{ ...torrent1, infoHash: 'ab', fileIdx: 2 }, torrent2, { infoHash: 'ef', ...file('One Piece Movie 11.mkv') }] }));
 assert.deepEqual(await (await ask('/fishman.hybrid/stream/series/opfilm_tt2375379.json')).json(), { streams: [{ ...torrent1, infoHash: 'ab', fileIdx: 2 }, torrent2] });
+// The edits' torrents and the films', for P2P
+globalThis.fetch = async (url: any) =>
+  /\/torrents\/manifest/.test(String(url)) ? new Response('{"idPrefixes":["nr_"]}')
+    : /\/torrents\/stream\/series\/nr_1\.json$/.test(String(url)) ? new Response('{"streams":[{"infoHash":"aa"}]}')
+      : new Response('', { status: 404 });
+assert.deepEqual(((await (await ask('/torrents/manifest.json')).json()) as any).resources[0].idPrefixes, ['opfilm_', 'nr_']);
+assert.deepEqual(await (await ask('/torrents/stream/series/nr_1.json')).json(), { streams: [{ infoHash: 'aa' }] });
+assert.deepEqual(await (await ask('/torrents/stream/series/nr_2.json')).json(), { streams: [] });
+assert.equal(((await (await ask('/torrents/stream/series/opfilm_tt2375379.json')).json()) as any).streams.length, 2);
+assert.deepEqual(await (await ask('/torrents/stream/series/opfilm_tt0111161.json')).json(), { streams: [] });
+assert.equal((await ask('/torrents/x.json')).status, 404);
 // One Pace's torrents: a file in a pack by its real name, or not at all
 const pack = 'cdab4a928dbbff643bbe5531f216eb36a60c85af';
 const given = (infoHash: string, fileIdx?: number, videoSize?: number) => ({ infoHash, ...(fileIdx !== undefined && { fileIdx }), behaviorHints: { filename: 'tidy.mkv', videoSize } });
